@@ -32,6 +32,17 @@ default.
 Latest release: **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
 tested on Python 3.10 through 3.13.
 
+## Upcoming patch · 1.3.1
+
+On the development branch, an answer can keep a perfect support score and
+still fail a regression check when a selector drops a required condition.
+Diagnosis, QA, repair, comparison and endpoint suites use the same captured
+evidence. SDK logging with `log_chunk_text=False` also omits parent text and
+linked excerpts stored in lineage metadata.
+
+Try the [offline regression walkthrough](docs/regression-testing.md) with a
+source install. See the [patch notes](release/v1.3.1.md) for compatibility.
+
 ## What's New In 1.3.0
 
 - Keeps `semantic_v1_calibrated` as the stable default verifier.
@@ -122,7 +133,7 @@ Instrument a selector or chunker with captured source lineage, then check
 whether it dropped a linked answer, declared qualifier, condition, or value:
 
 ```python
-from contexttrace import build_evidence_lineage, capture_rag_trace
+from contexttrace import build_evidence_lineage, capture_rag_trace, write_rag_trace
 
 source = "Question: When? Answer: After approval."
 lineage = build_evidence_lineage(
@@ -138,6 +149,7 @@ trace = capture_rag_trace(
     answer="After approval.",
     contexts=[{"id": "selected", "text": "Question: When?", "metadata": lineage}],
 )
+write_rag_trace(trace, "trace.json")
 ```
 
 At a framework selection boundary, clone and bind the selected object directly:

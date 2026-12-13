@@ -76,11 +76,16 @@ Important: `supported` means grounded by the selected evidence span. It does not
 
 ### Audit evidence transformations
 
+In 1.3.1 a dropped condition can fail diagnosis, comparison and endpoint
+replay even when answer support stays at 100%. The example below uses a
+linked question and answer. Capture both the original and selected text
+before running an integrity check.
+
 Instrument a selector or chunker with captured source lineage, then check
 whether it dropped a linked answer, declared qualifier, condition, or value:
 
 ```python
-from contexttrace import build_evidence_lineage, capture_rag_trace
+from contexttrace import build_evidence_lineage, capture_rag_trace, write_rag_trace
 
 source = "Question: When? Answer: After approval."
 lineage = build_evidence_lineage(
@@ -96,6 +101,7 @@ trace = capture_rag_trace(
     answer="After approval.",
     contexts=[{"id": "selected", "text": "Question: When?", "metadata": lineage}],
 )
+write_rag_trace(trace, "trace.json")
 ```
 
 At a framework selection boundary, clone and bind the selected object directly:
@@ -122,14 +128,19 @@ Both helpers preserve the original object and existing callback paths carry the
 lineage metadata into ContextTrace.
 
 ```bash
-contexttrace inspect trace.json --fail-on evidence_integrity
+contexttrace inspect trace.json --fail-on evidence_integrity --fail-on unknown_integrity
+contexttrace diagnose trace.json --fail-on any_issue
 contexttrace repair trace.json --out repair.md
 ```
 
 The audit runs locally with no model or network calls. Missing lineage stays
 unknown, and the stable claim verifier remains unchanged. See the
-[evidence-integrity contract](../../docs/evidence-integrity-v1.3.md) and
-[offline examples](../../examples/evidence_integrity/README.md).
+[evidence-integrity contract](https://github.com/samarth1412/Context-Trace/blob/main/docs/evidence-integrity-v1.3.md)
+and [offline regression walkthrough](https://github.com/samarth1412/Context-Trace/blob/main/docs/regression-testing.md).
+
+With `log_chunk_text=False` the SDK removes lineage metadata, including the
+parent source and declared text. Run integrity checks before redaction. Portable
+JSON files such as `trace.json` remain full-text exports.
 
 ## Diagnose An Agent Trace
 

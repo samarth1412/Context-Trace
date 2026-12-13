@@ -4,6 +4,18 @@ All notable changes to ContextTrace will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses semantic versioning after public release.
 
+## [1.3.1] - Unreleased
+
+### Fixed
+
+- Omit parent sources and declared span text from SDK lineage metadata when
+  chunk logging is disabled, including during explicit trace uploads.
+- Fail the unknown-integrity gate on empty input and reject malformed lineage.
+- Propagate observed evidence loss into diagnosis, QA, repair, comparisons
+  and replay. Require a comparable baseline before reporting a resolution.
+- Preserve claim-only verification and existing suite formats. See the
+  [upgrade notes](release/v1.3.1.md) for changes to exit behavior.
+
 ## [1.3.0] - 2026-10-01
 
 ### Added
