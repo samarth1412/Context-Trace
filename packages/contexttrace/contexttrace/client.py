@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from types import TracebackType
 from typing import Any, Iterable, Optional
 
@@ -86,6 +87,8 @@ class ContextTrace:
             hash_salt=hash_salt,
             cipher=text_cipher,
         )
+        if not self.config.log_chunk_text:
+            policy = replace(policy, log_chunk_text=False)
         self._transport = PrivacyTransport(base_transport, policy)
 
     def _build_transport(self, config: ContextTraceConfig) -> Transport:
@@ -94,7 +97,6 @@ class ContextTrace:
                 store_dir=config.local_store_dir,
                 storage_path=config.storage_path,
                 debug=config.debug,
-                log_chunk_text=config.log_chunk_text,
                 log_answer_text=config.log_answer_text,
                 retention_days=config.retention_days,
             )
@@ -266,6 +268,10 @@ class ContextTrace:
             )
             created_transport = True
 
+        # Previously captured traces may still contain source text. Apply the
+        # current logging restriction again before replaying to another store.
+        if not self._transport.policy.log_chunk_text:
+            transport = PrivacyTransport(transport, PrivacyPolicy(log_chunk_text=False))
         uploaded = []
         try:
             for trace in traces:
@@ -597,6 +603,8 @@ class AsyncContextTrace:
             hash_salt=hash_salt,
             cipher=text_cipher,
         )
+        if not self.config.log_chunk_text:
+            policy = replace(policy, log_chunk_text=False)
         self._transport = AsyncPrivacyTransport(base_transport, policy)
 
     def _build_transport(self, config: ContextTraceConfig) -> AsyncTransport:
@@ -606,7 +614,6 @@ class AsyncContextTrace:
                     store_dir=config.local_store_dir,
                     storage_path=config.storage_path,
                     debug=config.debug,
-                    log_chunk_text=config.log_chunk_text,
                     log_answer_text=config.log_answer_text,
                     retention_days=config.retention_days,
                 )

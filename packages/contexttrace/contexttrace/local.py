@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from contexttrace.errors import ContextTraceLocalError
+from contexttrace.privacy import PrivacyPolicy
 from contexttrace.reliability import ReliabilityScorer
 from contexttrace.storage import SQLiteTraceStore
 
@@ -34,6 +35,9 @@ class LocalTransport:
 
     def post(self, path: str, payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
         payload = payload or {}
+        if not self.log_chunk_text:
+            # Direct LocalTransport callers may bypass the SDK privacy wrapper.
+            payload = PrivacyPolicy(log_chunk_text=False).sanitize(path, payload)
         self._debug("POST", path, payload)
         if path == "/v1/traces/start":
             if self.retention_days is not None:
@@ -52,7 +56,6 @@ class LocalTransport:
                     chunk,
                     index=index,
                     selected=False,
-                    log_chunk_text=self.log_chunk_text,
                 )
                 for index, chunk in enumerate(payload.get("chunks") or [])
             ]
@@ -66,7 +69,6 @@ class LocalTransport:
                     chunk,
                     index=index,
                     selected=True,
-                    log_chunk_text=self.log_chunk_text,
                 )
                 for index, chunk in enumerate(payload.get("chunks") or [])
             ]
@@ -151,13 +153,12 @@ def _chunk(
     *,
     index: int,
     selected: bool,
-    log_chunk_text: bool,
 ) -> dict[str, Any]:
     chunk_id = chunk.get("chunk_id") or chunk.get("id") or "chunk_%s" % index
     content = str(chunk.get("content") or chunk.get("text") or chunk.get("page_content") or "")
     return {
         "chunk_id": str(chunk_id),
-        "content": content if log_chunk_text else "[chunk text redacted]",
+        "content": content,
         "source": chunk.get("source"),
         "metadata": chunk.get("metadata") or {},
         "relevance_score": chunk.get("relevance_score") or chunk.get("score"),
