@@ -4,6 +4,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from contexttrace import build_evidence_lineage
 from contexttrace.cli import main
 from contexttrace.verify.suite import (
     add_trace_files_to_suite,
@@ -95,6 +96,50 @@ def _server(handler):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, thread, "http://127.0.0.1:%s/query" % server.server_port
+
+
+def test_suite_cli_replays_real_endpoint_with_unchanged_answer(tmp_path, capsys):
+    answer = "Atlas accepts returns within 30 days."
+    source = answer + " Only unused items qualify."
+    lineage = build_evidence_lineage(
+        source_unit_id="returns",
+        source_text=source,
+        material_spans=[{"id": "unused", "role": "condition", "text": "Only unused items qualify."}],
+    )
+    current = {"id": "selected", "text": source, "metadata": lineage}
+    payload = {"query": "When are returns accepted?", "answer": answer, "contexts": [current]}
+    trace = tmp_path / "trace.json"
+    trace.write_text(json.dumps(payload), encoding="utf-8")
+    suite = str(tmp_path / "suite.json")
+    assert main(["suite", "create", str(trace), "--out", suite]) == 0
+
+    class Selector(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            body = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server, thread, endpoint = _server(Selector)
+    results = tmp_path / "results.json"
+    command = ["suite", "run", suite, "--endpoint", endpoint, "--out", str(results)]
+    try:
+        current["text"] = answer
+        assert main(command) == 1
+        assert "material_span_dropped" in capsys.readouterr().out
+        assert json.loads(results.read_text())["summary"]["new_evidence_losses"] == 1
+        current["text"] = source
+        assert main(command) == 0
+        current["metadata"] = {}
+        assert main(command) == 1
+        assert json.loads(results.read_text())["summary"]["unknown_integrity_cases"] == 1
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
+        server.server_close()
 
 
 def test_create_suite_from_trace_files_stores_baseline_qa(tmp_path):

@@ -21,6 +21,7 @@ class CompareReportGenerator:
             regression=escape(_string(summary.get("regression"))),
             mode=escape(_string(result.get("mode") or "lexical")),
             summary_cards=_summary_cards(summary),
+            integrity=_integrity_details(result.get("evidence_integrity") or {}),
             change_rows=_change_rows(changes),
             new_failures=_change_cards(
                 changes,
@@ -37,6 +38,30 @@ class CompareReportGenerator:
             current_summary=_run_summary(result.get("current") or {}),
             raw_json=escape(json.dumps(_raw_summary(result), indent=2)),
         )
+
+
+def _integrity_details(integrity: dict[str, Any]) -> str:
+    if not integrity:
+        return ""
+    lines = []
+    for label, key in (("New", "new_issues"), ("Resolved", "resolved_issues"), ("Current", "current_issues")):
+        for issue in integrity.get(key, []):
+            if label == "Current" and issue in integrity.get("new_issues", []):
+                continue
+            lines.append("%s %s · %s · %s · %s" % (
+                label, issue["type"], issue["source_unit_id"],
+                issue.get("transformation") or "unspecified stage",
+                issue.get("item_id") or issue["selected_context_id"],
+            ))
+    for unit in integrity.get("unmatched_baseline", []):
+        lines.append("Unknown · %s · %s" % (unit["source_unit_id"], unit["reason"]))
+    if integrity.get("unknown"):
+        lines.append("Some evidence could not be compared. Check capture coverage.")
+    if not lines:
+        lines.append("No observed evidence loss.")
+    return "<section><h2>Evidence integrity</h2>%s</section>" % "".join(
+        "<p>%s</p>" % escape(line) for line in lines
+    )
 
 
 def _summary_cards(summary: dict[str, Any]) -> str:
@@ -333,6 +358,7 @@ HTML_TEMPLATE = """<!doctype html>
       <div class="summary">{summary_cards}</div>
     </section>
 
+    {integrity}
     <section>
       <h2>Claim Changes</h2>
       <table>

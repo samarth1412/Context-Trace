@@ -107,6 +107,30 @@ places observed transformation loss before inferred RAG causes and recommends
 preserving the captured linked unit or material span. After repair, recapture the
 trace and add the passing result to the existing suite workflow.
 
+## Comparison and replay in 1.3.1
+
+The audit accepts unversioned 1.3 lineage and explicit schema `1.0`. Unsupported
+versions, duplicate selected context IDs, duplicate part IDs within a list,
+invalid field types and redacted selections remain unknown. When no required
+linked part survives to establish the relationship, the audit reports
+`unanchored_link` if no other loss is observed. Request `--fail-on unknown_integrity`
+to block incomplete capture, including a trace with zero contexts.
+
+For each case, match a unique source unit and transformation even if the chunk
+ID changes. When a stage has multiple selections from the same parent, their
+IDs must match across runs. A digest binds each comparison to the normalized
+source and the required part IDs, roles and text. A changed digest, ambiguous
+match or vanished baseline unit requires review. It cannot prove a repair.
+Newly instrumented units have no earlier observation for a diff. Inspect
+their current issues with `--fail-on evidence_integrity`.
+
+The comparator keeps claim changes separate from evidence changes. Inspect
+`evidence_integrity.new_issues`, `resolved_issues`, `current_issues` and
+`unmatched_baseline` in the comparison JSON. The summary counts claim and
+evidence failures together. When coverage alone regresses, `regression` can
+be true with zero new observed failures. The [walkthrough](regression-testing.md)
+shows this workflow without a live endpoint.
+
 ## Frozen acceptance checklist
 
 - A complete linked unit produces `complete` with no issues.

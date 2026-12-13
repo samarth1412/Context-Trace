@@ -9,6 +9,7 @@ from typing import Any
 
 from contexttrace.capture_endpoint import capture_endpoint_trace
 from contexttrace.endpoint_eval import EndpointCaller
+from contexttrace.evidence_integrity import audit_evidence_integrity
 from contexttrace.verify.compare import compare_verifications
 from contexttrace.verify.qa import qa_trace, validate_qa_verifier
 from contexttrace.verify.schema import RAGTrace, VerificationInputError, load_trace, load_trace_file
@@ -293,7 +294,15 @@ def suite_failures(result: dict[str, Any], fail_on: tuple[str, ...]) -> list[str
         elif rule == "error" and int(summary.get("errors") or 0) > 0:
             messages.append("suite case errored")
         elif rule == "regression" and int(summary.get("regressions") or 0) > 0:
-            messages.append("claim-level regression detected")
+            messages.append("suite regression detected")
+        elif rule in {"evidence_integrity", "unknown_integrity", "new_evidence_loss"}:
+            count_key = {
+                "evidence_integrity": "integrity_issue_cases",
+                "unknown_integrity": "unknown_integrity_cases",
+                "new_evidence_loss": "new_evidence_losses",
+            }[rule]
+            if summary.get(count_key):
+                messages.append("suite gate failed: %s" % rule)
         elif rule == "unsupported" and int(summary.get("unsupported_cases") or 0) > 0:
             messages.append("unsupported claim detected in suite")
         elif rule == "should_abstain" and int(summary.get("should_abstain_cases") or 0) > 0:
@@ -395,6 +404,10 @@ def _run_case(
             baseline_qa["verification"],
             current_qa["verification"],
             mode=mode,
+            # Older suites can cache a claim-only QA snapshot. Derive the
+            # requirements from the original trace, never from the endpoint.
+            baseline_integrity=audit_evidence_integrity(baseline_trace),
+            current_integrity=current_qa["inspection"]["evidence_integrity"],
         )
         failures = _case_failures(case, current_qa, comparison)
         status = "failed" if failures else "passed"
@@ -498,7 +511,14 @@ def _case_failures(
     if bool(summary.get("should_abstain")) and not bool(expected.get("allow_should_abstain")):
         failures.append("answer should have abstained")
 
-    if bool(comparison_summary.get("regression")) and not bool(expected.get("allow_regression")):
+    integrity = comparison["evidence_integrity"]
+    for issue in integrity["current_issues"]:
+        failures.append("%s in %s (%s)" % (
+            issue["type"], issue["source_unit_id"], issue.get("item_id") or issue["selected_context_id"]
+        ))
+    for missing in integrity["unmatched_baseline"]:
+        failures.append("evidence integrity unknown for %s (%s)" % (missing["source_unit_id"], missing["reason"]))
+    if bool(comparison_summary.get("claim_regression")) and not bool(expected.get("allow_regression")):
         failures.append("claim-level regression detected")
 
     return failures
@@ -515,6 +535,9 @@ def _suite_summary(cases: list[dict[str, Any]]) -> dict[str, Any]:
     regressions = 0
     resolved_failures = 0
     new_failures = 0
+    integrity_issue_cases = 0
+    unknown_integrity_cases = 0
+    new_evidence_losses = 0
     primary_issues: dict[str, int] = {}
 
     for case in cases:
@@ -532,6 +555,10 @@ def _suite_summary(cases: list[dict[str, Any]]) -> dict[str, Any]:
         primary_issues[issue] = primary_issues.get(issue, 0) + 1
 
         comparison_summary = ((case.get("comparison") or {}).get("summary") or {})
+        integrity = (case.get("comparison") or {}).get("evidence_integrity") or {}
+        integrity_issue_cases += int(bool(integrity.get("current_issues")))
+        unknown_integrity_cases += int(bool(integrity.get("unknown", True)))
+        new_evidence_losses += len(integrity.get("new_issues", []))
         if bool(comparison_summary.get("regression")):
             regressions += 1
         resolved_failures += int(comparison_summary.get("resolved_failures") or 0)
@@ -546,6 +573,9 @@ def _suite_summary(cases: list[dict[str, Any]]) -> dict[str, Any]:
         "regressions": regressions,
         "resolved_failures": resolved_failures,
         "new_failures": new_failures,
+        "integrity_issue_cases": integrity_issue_cases,
+        "unknown_integrity_cases": unknown_integrity_cases,
+        "new_evidence_losses": new_evidence_losses,
         "unsupported_cases": unsupported_cases,
         "should_abstain_cases": should_abstain_cases,
         "average_support_rate": round(sum(support_rates) / len(support_rates), 3) if support_rates else 0.0,

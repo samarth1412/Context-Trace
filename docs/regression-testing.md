@@ -1,8 +1,68 @@
 # Regression Testing
 
+## Catch evidence loss with an unchanged answer
+
+Use a 1.3.1 source install or wheel. Run this example in an empty directory.
+The only difference between the two inputs is the selected text.
+
+```python
+from contexttrace import build_evidence_lineage, capture_rag_trace, write_rag_trace
+
+answer = "Atlas accepts returns within 30 days."
+condition = "This applies only when the item is unused."
+source = f"{answer} {condition}"
+metadata = build_evidence_lineage(
+    source_unit_id="atlas_returns_policy",
+    source_text=source,
+    transformation="sentence_selector",
+    material_spans=[{"id": "unused", "role": "condition", "text": condition}],
+)
+for name, selected in [("base", source), ("candidate", answer)]:
+    trace = capture_rag_trace(
+        query="When are Atlas returns accepted?",
+        answer=answer,
+        contexts=[{"id": "selected", "text": selected, "metadata": metadata}],
+    )
+    write_rag_trace(trace, f"{name}.json")
+```
+
+```bash
+contexttrace inspect candidate.json --fail-on evidence_integrity --fail-on unknown_integrity
+contexttrace diagnose candidate.json --fail-on any_issue
+contexttrace compare base.json candidate.json --fail-on any_regression
+contexttrace repair candidate.json --out repair.md
+contexttrace compare candidate.json base.json --fail-on any_regression
+```
+
+The first three commands intentionally exit 1. The comparison reports
+`material_span_dropped` with unchanged answer support. Repair explains
+which condition disappeared. The reverse comparison exits 0 and reports a
+resolution. In a real pipeline, regenerate the candidate after fixing the
+selector and rerun the original comparison against the same baseline.
+
+| Gate | Behavior |
+|---|---|
+| `evidence_integrity` | Fail on any current observed integrity issue, including a previously observed one. |
+| `unknown_integrity` | Fail when checks lack coverage, including an empty selection. In a comparison, require both inputs to have comparable lineage. |
+| `new_evidence_loss` | Fail on a newly observed issue for a matched source and transformation in comparison or replay. |
+| `any_regression` | In `compare`, fail on claim regressions, new evidence losses or previously captured requirements that a new raw trace can no longer check. |
+
+To require complete capture as well as passing replay cases, run
+`contexttrace suite run suite.json --endpoint http://localhost:8000/query --fail-on any_failure --fail-on unknown_integrity`.
+Explicit suite gates replace the default failure and error checks, so include
+`any_failure` when adding stricter rules. A must-pass case checks all current
+losses even when the baseline was already broken. Keep a reviewed, passing
+baseline and preserve lineage in the endpoint response. Automatic replay
+checks use the saved trace, including in existing 0.1 and 0.2 suites.
+
+Files with only claim verdicts can still be compared for claim regressions.
+They cannot establish source preservation. Use the explicit unknown gate when
+relying on evidence integrity. See the [matching rules](evidence-integrity-v1.3.md)
+and [storage guidance](privacy.md) before using private data.
+
 ## Experimental source-aware suites
 
-The development build supports an opt-in `hybrid_v2` suite for observable source
+ContextTrace supports an opt-in `hybrid_v2` suite for observable source
 supersession and conflict. Create a new suite with the verifier selected:
 
 ```bash
@@ -26,9 +86,8 @@ saved identifier alone is rejected when it would mix baseline identities.
 Hybrid QA currently accepts supplied trace evidence and does not support the
 optional `--corpus` audit. Use the stable suite for corpus audits.
 
-See the [local walkthrough](../examples/rag_regression_lab/README.md) for a
-constructed clean/broken/repaired example. This feature is implemented locally
-and has not been published as a new PyPI release.
+See the [CI debugging walkthrough](../examples/investigations/ci-debugging-walkthrough/README.md)
+for a constructed failure and repair using the stable verifier.
 
 Use ContextTrace as a local RAG regression test before merging retrieval, prompt, chunking, or reranking changes.
 

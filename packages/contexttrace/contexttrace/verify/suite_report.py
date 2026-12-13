@@ -49,6 +49,8 @@ def _summary_cards(summary: dict[str, Any]) -> str:
         ("Failed", summary.get("failed")),
         ("Errors", summary.get("errors")),
         ("Regressions", summary.get("regressions")),
+        ("Evidence integrity issues (cases)", summary.get("integrity_issue_cases", "n/a")),
+        ("Unknown integrity (cases)", summary.get("unknown_integrity_cases", "n/a")),
         ("Resolved Failures", summary.get("resolved_failures")),
         ("New Failures", summary.get("new_failures")),
         ("Average Support Rate", summary.get("average_support_rate")),

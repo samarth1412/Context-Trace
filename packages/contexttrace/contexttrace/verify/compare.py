@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from contexttrace.evidence_integrity import audit_evidence_integrity, compare_integrity
 from contexttrace.verify.evidence import lexical_score
 from contexttrace.verify.runner import verify_trace
 from contexttrace.verify.schema import VerificationInputError, load_trace
@@ -27,7 +28,11 @@ def compare_trace_files(
 ) -> dict[str, Any]:
     baseline = load_compare_input(baseline_path, mode=mode)
     current = load_compare_input(current_path, mode=mode)
-    return compare_verifications(baseline, current, mode=mode)
+    return compare_verifications(
+        baseline, current, mode=mode,
+        baseline_integrity=baseline.get("evidence_integrity"),
+        current_integrity=current.get("evidence_integrity"),
+    )
 
 
 def load_compare_input(path: str | Path, *, mode: str = "lexical") -> dict[str, Any]:
@@ -47,6 +52,7 @@ def load_compare_input(path: str | Path, *, mode: str = "lexical") -> dict[str, 
 
     trace = load_trace(payload, source=str(input_path))
     result = verify_trace(trace, mode=mode)
+    result["evidence_integrity"] = audit_evidence_integrity(trace)
     result.setdefault("metadata", {})
     result["metadata"] = {
         **dict(result.get("metadata") or {}),
@@ -61,6 +67,8 @@ def compare_verifications(
     current: dict[str, Any],
     *,
     mode: str = "lexical",
+    baseline_integrity: dict[str, Any] | None = None,
+    current_integrity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     baseline_claims = list(baseline.get("claims") or [])
     current_claims = list(current.get("claims") or [])
@@ -92,9 +100,21 @@ def compare_verifications(
 
     changes = sorted(changes, key=_change_sort_key)
     summary = _summary(baseline, current, changes)
+    integrity = compare_integrity(baseline_integrity, current_integrity)
+    new, resolved = integrity["new_issues"], integrity["resolved_issues"]
+    summary["claim_regression"] = summary["regression"]
+    summary["new_evidence_losses"] = len(new)
+    summary["resolved_evidence_losses"] = len(resolved)
+    summary["new_failures"] += len(new)
+    summary["resolved_failures"] += len(resolved)
+    summary["regression"] = bool(summary["claim_regression"] or new or integrity["coverage_regressed"])
+    summary["improved"] = bool(summary["resolved_failures"] and not summary["regression"])
+    for field, issues in (("new_root_causes", new), ("resolved_root_causes", resolved)):
+        summary[field] = sorted(set(summary[field]) | {issue["type"] for issue in issues})
     return {
         "mode": mode,
         "summary": summary,
+        "evidence_integrity": integrity,
         "changes": changes,
         "baseline": _run_snapshot(baseline),
         "current": _run_snapshot(current),
@@ -105,10 +125,20 @@ def compare_failures(result: dict[str, Any], fail_on: tuple[str, ...]) -> list[s
     if not fail_on:
         return []
     summary = result.get("summary") or {}
+    integrity = result.get("evidence_integrity") or {}
     messages = []
     for raw_rule in fail_on:
         rule = raw_rule.strip().lower().replace("-", "_")
-        if rule == "new_failure" and int(summary.get("new_failures") or 0) > 0:
+        if rule == "new_evidence_loss":
+            if integrity.get("new_issues"):
+                messages.append("new evidence loss detected")
+        elif rule == "evidence_integrity":
+            if integrity.get("current_issues"):
+                messages.append("evidence integrity issue detected")
+        elif rule == "unknown_integrity":
+            if integrity.get("unknown", True):
+                messages.append("evidence integrity unknown")
+        elif rule == "new_failure" and int(summary.get("new_failures") or 0) > 0:
             messages.append("new verification failure detected")
         elif rule == "new_unsupported" and int(summary.get("new_unsupported") or 0) > 0:
             messages.append("new unsupported claim detected")
@@ -146,6 +176,8 @@ def _looks_like_verification_result(payload: Any) -> bool:
 
 def _normalize_verified_result(payload: dict[str, Any], *, source: str) -> dict[str, Any]:
     result = dict(payload)
+    # Verdict-only files do not contain the captured selection to audit.
+    result.pop("evidence_integrity", None)
     result.setdefault("metadata", {})
     result["metadata"] = {
         **dict(result.get("metadata") or {}),
