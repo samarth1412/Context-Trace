@@ -921,8 +921,8 @@
             <div class="eyebrow">Quickstart</div>
             <h2>Reproduce the failure.<br />Verify the fix.</h2>
             <p>
-              From the <a href="https://github.com/samarth1412/Context-Trace/tree/dc6b127c72899adf7b42c9344b55d6ccf9963ec1" style="color:var(--violet);text-decoration:underline">release checkout</a>, run the example in a fresh Python environment. Open the printed link
-              to inspect the three traces and replay both CI checks.
+              Install ContextTrace in a fresh Python environment. Open the printed link to compare
+              both runs. In your repository, run <code>contexttrace init --ci</code> to add a GitHub check.
             </p>
             <a class="textlink" href="demo/index.html">Explore all seven synthetic runs →</a>
           </div>
@@ -948,7 +948,7 @@
               </button>
             </header>
             <div id="commands">
-              <pre tabindex="0"><code>python -m pip install ./packages/contexttrace
+              <pre tabindex="0"><code>python -m pip install --upgrade contexttrace
 contexttrace quickstart</code></pre>
               <div class="mono out">
                 <i>BLOCK</i> &nbsp;Truncated answer &nbsp; 3/4 kept<br /><i>PASS</i> &nbsp; Restored answer
@@ -1012,8 +1012,8 @@ async def capture(rows, query, ranker, compressor, generate):
       </section>
     </main>
     <footer class="wrap">
-      <a class="brand" href="#top">ContextTrace</a><small>Built by Samarth Vinayaka · 1.6.0rc1</small>
-      <div class="links"><a href="https://github.com/samarth1412/Context-Trace">GitHub ↗</a><a href="#quickstart">Quickstart</a><a href="demo/index.html">Dashboard ↗</a></div>
+      <a class="brand" href="#top">ContextTrace</a><small>Built by Samarth Vinayaka · 1.6.0</small>
+      <div class="links"><a href="https://github.com/samarth1412/Context-Trace">GitHub ↗</a><a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md">CI guide ↗</a><a href="demo/index.html">Dashboard ↗</a></div>
     </footer>
     <script>
       "use strict";
