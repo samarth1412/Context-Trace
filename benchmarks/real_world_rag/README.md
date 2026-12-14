@@ -1,5 +1,8 @@
 # Real-World RAG Validation
 
+For the release candidate, see the [offline prompt replay](prompt-results.md).
+It reuses six of the smoke traces below with two pinned application formatters.
+
 This is a smoke test against public GitHub RAG projects. It does not vendor their source code.
 The runner clones/uses local scratch copies under `.contexttrace/real_world_repos`, retrieves from real project docs/code, creates portable RAG traces, and verifies them with ContextTrace.
 

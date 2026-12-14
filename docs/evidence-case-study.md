@@ -1,6 +1,6 @@
 # A correct return window can hide a missing condition
 
-**ContextTrace engineering case study · local development build**
+**ContextTrace engineering case study · 1.6.0rc1**
 
 A returns assistant answers “Atlas accepts returns within 30 days.” A developer
 shortens the documents sent to the model. The selected text still supports the
@@ -52,6 +52,15 @@ The extra nine controls were authored for development. The score threshold was
 selected during development. These counts support a regression test, and provide
 insufficient evidence for a production error rate. A warning preserves the
 verbatim mismatch. It never changes the measured retention to 100%.
+
+## Test the explanation on public application code
+
+An [offline replay](../benchmarks/real_world_rag/prompt-results.md) used
+two public prompt formatters and six saved retrieval outputs. Controlled cuts
+at two different steps produced the same final text. The checker correctly
+located 32 losses at an observed step and reported an interval for 16 with
+incomplete capture. All 48 also showed a drop in answer support.
+The replay tests localization. Independent production trials are still open.
 
 ## Trade-offs and next experiment
 
