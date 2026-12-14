@@ -16,14 +16,21 @@ the failure likely happened, and how to keep it from coming back. It is not a
 hosted dashboard. Traces, reports, judge cache, and SQLite state stay local by
 default.
 
-## Install
+## Run the 1.6.0rc1 preview
+
+From a local checkout, install the SDK into a fresh virtual environment.
 
 ```bash
-pip install contexttrace
-contexttrace init
+python -m pip install ./packages/contexttrace
+contexttrace quickstart
 ```
 
-## Interactive comparison · 1.6.0 development preview
+Open the printed file link to compare the blocked run with its repair.
+The command writes three portable traces and a dashboard under
+`.contexttrace/quickstart/`. Repeat it safely or choose `--out DIR`.
+No API key, model download or framework is required.
+
+## Interactive comparison
 
 Open a self-contained dashboard in your browser. Select a path to see
 the reviewed source, the selected text and the first observed loss.

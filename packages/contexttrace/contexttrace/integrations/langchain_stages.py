@@ -1,9 +1,10 @@
-"""Capture a single request through synchronous LangChain document selectors."""
+"""Capture a single request through LangChain document selectors."""
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from copy import deepcopy
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from contexttrace.capture import capture_rag_trace, context_to_trace_context
 from contexttrace.evidence_integrity import EVIDENCE_METADATA_KEY, _required_text
@@ -38,6 +39,7 @@ class LangChainEvidence:
         if scope not in SCOPES:
             raise ValueError("scope must be unit or fragment.")
         self._scope = scope
+        self._selecting = False
         self._stages: list[dict[str, Any]] = []
         self._sources: dict[str, dict[str, Any]] = {}
         self._documents: list[Any] = []
@@ -56,13 +58,33 @@ class LangChainEvidence:
         if not self._sources:
             raise ValueError("At least one source is required.")
 
-    def select(self, name: str, selector: Any, *, capture: bool = True) -> list[Any]:
-        """Run a callable or Runnable exactly once. An unobserved step remains explicit."""
+    @contextmanager
+    def _selection(self, name: str) -> Iterator[str]:
+        if self._selecting:
+            raise RuntimeError("Wait for the active selection before reusing this recorder.")
         name = _required_text(name, "stage")
         if name == "source" or any(stage["name"] == name for stage in self._stages):
             raise ValueError("Use a unique stage name other than source.")
-        run = getattr(selector, "invoke", selector)
-        documents = list(run(deepcopy(self._documents)))
+        self._selecting = True
+        try:
+            yield name
+        finally:
+            self._selecting = False
+
+    def select(self, name: str, selector: Any, *, capture: bool = True) -> list[Any]:
+        """Run a callable or Runnable exactly once. An unobserved step remains explicit."""
+        with self._selection(name) as stage:
+            run = getattr(selector, "invoke", selector)
+            return self._record(stage, list(run(deepcopy(self._documents))), capture)
+
+    async def aselect(self, name: str, selector: Any, *, capture: bool = True) -> list[Any]:
+        """Await an async callable or Runnable. Failed or cancelled steps can be retried."""
+        with self._selection(name) as stage:
+            run = getattr(selector, "ainvoke", selector)
+            documents = await run(deepcopy(self._documents))
+            return self._record(stage, list(documents), capture)
+
+    def _record(self, name: str, documents: list[Any], capture: bool) -> list[Any]:
         outputs = []
         for index, document in enumerate(documents):
             context = context_to_trace_context(document, index=index)
@@ -73,8 +95,8 @@ class LangChainEvidence:
             if START in context.metadata:
                 fragment["start"] = context.metadata[START]
             outputs.append(fragment)
-        self._stages.append({"name": name, "complete": capture, "outputs": outputs if capture else None})
         self._documents = deepcopy(documents)
+        self._stages.append({"name": name, "complete": capture, "outputs": outputs if capture else None})
         return documents
 
     def trace(
@@ -86,6 +108,8 @@ class LangChainEvidence:
         metadata: dict[str, Any] | None = None,
     ) -> RAGTrace:
         """Freeze the inventory and observations separately from answer-scoring contexts."""
+        if self._selecting:
+            raise RuntimeError("Wait for the active selection before creating a trace.")
         if not self._stages or not self._stages[-1]["complete"]:
             raise ValueError("Capture the final selection before creating a trace.")
         capture = {

@@ -7,7 +7,7 @@ step to inspect.
 
 ## Try the app
 
-Use Python 3.11 and the 1.5.0 development checkout. The demo uses synthetic
+Use Python 3.11 and the release candidate checkout. The demo uses synthetic
 records and local LangChain runnables. No model credentials are required.
 
 ```bash
@@ -53,8 +53,23 @@ with the full document as both arguments and declare `material_spans`.
 Use a fresh recorder for each request. `select` accepts a synchronous callable
 or a runnable with `invoke`. It runs once on copies of the current documents.
 The recorder preserves its own snapshots so later mutations cannot rewrite
-earlier evidence. Apply all document transformations through `select`, including
+earlier evidence. Apply all document transformations through the recorder, including
 the final prompt selection. Pass the returned documents directly to generation.
+
+For an async pipeline, await each step in order. `aselect` accepts a runnable
+with `ainvoke` or an async callable returning an iterable of documents.
+
+```python
+async def capture(docs, query, ranker, compressor, generate):
+    run = LangChainEvidence(docs)
+    await run.aselect("rerank", ranker)
+    selected = await run.aselect("compression", compressor)
+    return run.trace(query=query, answer=await generate(selected))
+```
+
+Use the bound documents from the previous example. Each request needs its own
+recorder. Overlapping steps on one recorder raise an error. Cancellation leaves
+the last completed snapshot intact, so retry the cancelled stage by name.
 
 - Preserve `metadata["contexttrace_parent"]` on every output. New fragments
   need unique final context IDs. Selector order and regenerated IDs can change.

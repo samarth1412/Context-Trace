@@ -1344,6 +1344,20 @@ def audit_benchmark_command(mode: str, case_set: str, json_output: bool, report:
     return 0
 
 
+@cli.command("quickstart")
+@click.option("--out", type=click.Path(path_type=Path, file_okay=False),
+              default=".contexttrace/quickstart", show_default=True)
+def quickstart_command(out: Path) -> int:
+    """Reproduce a blocked RAG change and its repair offline, without model keys."""
+    from contexttrace.quickstart import run_example
+
+    try:
+        click.echo(run_example(out))
+    except (ValueError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    return 0
+
+
 @cli.command("dashboard")
 @click.argument("traces", nargs=-1)
 @click.option("--demo", is_flag=True, help="Explore seven synthetic runs without credentials.")

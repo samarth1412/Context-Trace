@@ -1,5 +1,6 @@
 """Stage capture invariants, including the path with no optional dependencies."""
 
+import asyncio
 import json
 from copy import deepcopy
 
@@ -31,6 +32,58 @@ KEY = "contexttrace_evidence"
 def source():
     doc = {"page_content": TEXT, "metadata": {"chunk_id": "ticket", "score": 0.5}}
     return bind_langchain_qa(doc, question=QUESTION, answer=ANSWER)
+
+
+def test_cancel_and_retry_async_stage():
+    async def exercise():
+        run = LangChainEvidence([source()])
+        run.select("rank", lambda docs: docs)
+        entered = asyncio.Event()
+
+        async def slow(docs):
+            docs[0]["page_content"] = "Uncommitted"
+            entered.set()
+            await asyncio.Event().wait()
+
+        task = asyncio.create_task(run.aselect("compress", slow))
+        await entered.wait()
+        with pytest.raises(RuntimeError, match="active selection"):
+            run.select("overlap", lambda docs: docs)
+        with pytest.raises(RuntimeError, match="active selection"):
+            run.trace(query=QUESTION, answer=ANSWER)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        async def retry(docs):
+            assert docs[0]["page_content"] == TEXT
+            return docs
+
+        returned = await run.aselect("compress", retry)
+        returned[0]["page_content"] = "Later mutation"
+        assert run.trace(query=QUESTION, answer=ANSWER).contexts[0].text == TEXT
+
+    asyncio.run(exercise())
+
+
+def test_async_langchain_runnable_matches_sync_and_preserves_gap():
+    runnable = pytest.importorskip("langchain_core.runnables").RunnableLambda
+
+    async def exercise():
+        run = LangChainEvidence([source()])
+        calls = []
+
+        async def rank(docs):
+            calls.append("rank")
+            docs[0]["page_content"] = QUESTION
+            return docs
+
+        await run.aselect("rank", runnable(rank), capture=False)
+        await run.aselect("assemble", runnable(lambda docs: docs))
+        assert calls == ["rank"]
+        assert run.trace(query=QUESTION, answer=QUESTION).to_dict() == capture("gap").to_dict()
+
+    asyncio.run(exercise())
 
 
 def capture(mode="good", scope="unit"):

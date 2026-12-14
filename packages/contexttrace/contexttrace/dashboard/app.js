@@ -443,7 +443,10 @@ function repair() {
       "Check the paraphrase against the original policy, or restore the exact wording.",
       "Restore the requirement that the item must be unused.",
     ][index];
-    html += `<strong>${esc(fix)}</strong><pre>python examples/langchain_stages/run.py --scenario fixed &gt; fixed.json</pre><p>The repaired demo was captured from a fresh pipeline run with both documents and complete answers.</p><button class="primary" id="restore">View repaired run ${icon("arrow")}</button>`;
+    const replay = data.runs.length === 2
+      ? "contexttrace compare baseline.json fixed.json --ci"
+      : "python examples/langchain_stages/run.py --scenario fixed &gt; fixed.json";
+    html += `<strong>${esc(fix)}</strong><pre>${replay}</pre><p>The repaired demo was captured from a fresh pipeline run with both documents and complete answers.</p><button class="primary" id="restore">View repaired run ${icon("arrow")}</button>`;
   } else
     html += `<p>Regenerate the candidate in your application. Compare it against the same baseline.</p><pre>contexttrace compare baseline.json candidate.json --ci</pre>`;
   modal("Review fix", html);

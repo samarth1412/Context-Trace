@@ -105,5 +105,10 @@ jobs:
         run: |
           python -m pip install packages/contexttrace/dist/contexttrace-*.whl
           contexttrace --version
+          contexttrace quickstart
+          result=0
+          contexttrace compare .contexttrace/quickstart/baseline.json .contexttrace/quickstart/candidate.json --ci || result=$?
+          test "$result" -eq 1
+          contexttrace compare .contexttrace/quickstart/baseline.json .contexttrace/quickstart/fixed.json --ci
           contexttrace dashboard --demo --out demo.html
           python -c "from contexttrace import ContextTrace, load_json_schema; print(ContextTrace, load_json_schema('TraceV1')['title'])"
