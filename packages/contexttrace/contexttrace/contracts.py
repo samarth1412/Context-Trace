@@ -11,6 +11,8 @@ CLAIM_VERIFICATION_SCHEMA_VERSION = "1.0"
 DIAGNOSIS_SCHEMA_VERSION = "1.0"
 REPAIR_PLAN_SCHEMA_VERSION = "1.0"
 REGRESSION_CASE_SCHEMA_VERSION = "1.0"
+EVIDENCE_CHECK_SCHEMA_VERSION = "1.0"
+INTEGRITY_SUITE_SCHEMA_VERSION = "0.3"
 
 TAXONOMY_VERSION = "1.0"
 VERIFIER_VERSION = "semantic_v1_calibrated"
@@ -23,6 +25,7 @@ SCHEMA_FILES = {
     "DiagnosisV1": "diagnosis-v1.schema.json",
     "RepairPlanV1": "repair-plan-v1.schema.json",
     "RegressionCaseV1": "regression-case-v1.schema.json",
+    "IntegritySuiteV03": "integrity-suite-v0.3.schema.json",
 }
 
 

@@ -135,10 +135,18 @@ def _issues_by_item(context: dict[str, Any]) -> dict:
 def compare_integrity(
     baseline: dict[str, Any] | None,
     current: dict[str, Any] | None,
+    *,
+    require_integrity: bool = False,
 ) -> dict[str, Any]:
     """Match by captured unit and stage. Missing capture can never resolve a loss."""
     before, after = _captured_units(baseline), _captured_units(current)
     unknown = integrity_unknown(baseline) or integrity_unknown(current)
+    # The denominator belongs to the reviewed trace. Losing a whole unit or
+    # removing its declarations must never shrink it on the candidate side.
+    expected = sum(c["required_items"] for group in before.values() for c in group.values())
+    assessed = retained = 0
+    baseline_retained = sum(c["retained_items"] for group in before.values() for c in group.values())
+    baseline_assessed = sum(c["assessed_items"] for group in before.values() for c in group.values())
     unmatched = []
     new: list[dict[str, Any]] = []
     resolved: list[dict[str, Any]] = []
@@ -158,16 +166,30 @@ def compare_integrity(
             reason = "source_or_requirements_changed"
         else:
             for left, right in pairs:
+                assessed += right["assessed_items"]
+                retained += right["retained_items"]
                 old = _issues_by_item(left)
                 now = _issues_by_item(right)
                 new.extend(issue for item, issue in now.items() if item not in old)
-                # Detached text prevents an assessment of its required spans.
-                if (SELECTED_TEXT_NOT_IN_SOURCE, None) not in now:
-                    resolved.extend(issue for item, issue in old.items() if item not in now)
+                for item, issue in old.items():
+                    if item in now or (SELECTED_TEXT_NOT_IN_SOURCE, None) in now:
+                        continue
+                    if item[0] == LINKED_PART_DROPPED and right["assessed_items"] < right["required_items"]:
+                        continue
+                    resolved.append(issue)
             continue
         unmatched.append({"source_unit_id": key[0], "transformation": key[1], "reason": reason})
 
+    if require_integrity and (not expected or min(assessed, baseline_assessed) < expected):
+        unknown = True
     return {
+        "requirements": {
+            "expected": expected,
+            "baseline_assessed": baseline_assessed,
+            "baseline_retained": baseline_retained,
+            "assessed": assessed,
+            "retained": retained,
+        },
         "baseline_status": (baseline or {}).get("status", "not_captured"),
         "current_status": (current or {}).get("status", "not_captured"),
         "unknown": unknown or bool(unmatched) or bool(after.keys() - before.keys()),
@@ -211,6 +233,9 @@ def _assess_context(context: TraceContext) -> dict[str, Any]:
     if not selected or selected == "[chunk text redacted]":
         return _invalid_context(context.id, "Selected text is absent or redacted.")
 
+    required_links = sum(part["required"] for part in linked_parts)
+    required_spans = sum(span["required"] for span in material_spans)
+    assessed = 0
     issues: list[dict[str, Any]] = []
     if selected not in source:
         issues.append(
@@ -228,6 +253,7 @@ def _assess_context(context: TraceContext) -> dict[str, Any]:
             for part in linked_parts
             if part["required"] and _normalize(part["text"]) in selected
         ]
+        assessed = required_spans + (required_links if present_parts else 0)
         for part in linked_parts:
             if not part["required"] or _normalize(part["text"]) in selected:
                 continue
@@ -269,6 +295,9 @@ def _assess_context(context: TraceContext) -> dict[str, Any]:
         "source_unit_id": source_unit_id,
         "transformation": transformation,
         "contract_digest": _contract_digest(source, linked_parts, material_spans),
+        "required_items": required_spans + required_links,
+        "assessed_items": assessed,
+        "retained_items": assessed - sum("item_id" in issue for issue in issues),
         "capture_status": "captured",
         "issues": issues,
     }

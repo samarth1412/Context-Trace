@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IntegritySuiteV03",
+  "description": "Every case requires complete capture and the reviewed baseline's mandatory evidence. The SDK checks text, IDs, source binding and coverage at load time.",
+  "type": "object",
+  "required": ["schema_version", "verifier", "cases"],
+  "properties": {
+    "schema_version": {"const": "0.3"},
+    "verifier": {"const": "semantic_v1_calibrated+integrity_v1"},
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["query", "baseline_trace"],
+        "properties": {
+          "query": {"type": "string", "minLength": 1},
+          "baseline_trace": {
+            "type": "object",
+            "required": ["query", "answer", "contexts"],
+            "properties": {
+              "schema_version": {"const": "1.0"},
+              "query": {"type": "string", "minLength": 1},
+              "answer": {"type": "string", "minLength": 1},
+              "contexts": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["id", "text", "metadata"],
+                  "properties": {
+                    "metadata": {
+                      "type": "object",
+                      "required": ["contexttrace_evidence"],
+                      "properties": {
+                        "contexttrace_evidence": {
+                          "type": "object",
+                          "required": ["source_unit_id", "source_text"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

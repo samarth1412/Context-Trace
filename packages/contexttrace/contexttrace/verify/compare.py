@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from contexttrace.contracts import TRACE_SCHEMA_VERSION
 from contexttrace.evidence_integrity import audit_evidence_integrity, compare_integrity
 from contexttrace.verify.evidence import lexical_score
 from contexttrace.verify.runner import verify_trace
@@ -25,17 +26,19 @@ def compare_trace_files(
     current_path: str | Path,
     *,
     mode: str = "lexical",
+    require_integrity: bool = False,
 ) -> dict[str, Any]:
-    baseline = load_compare_input(baseline_path, mode=mode)
-    current = load_compare_input(current_path, mode=mode)
+    baseline = load_compare_input(baseline_path, mode=mode, strict=require_integrity)
+    current = load_compare_input(current_path, mode=mode, strict=require_integrity)
     return compare_verifications(
         baseline, current, mode=mode,
+        require_integrity=require_integrity,
         baseline_integrity=baseline.get("evidence_integrity"),
         current_integrity=current.get("evidence_integrity"),
     )
 
 
-def load_compare_input(path: str | Path, *, mode: str = "lexical") -> dict[str, Any]:
+def load_compare_input(path: str | Path, *, mode: str = "lexical", strict: bool = False) -> dict[str, Any]:
     input_path = Path(path)
     try:
         payload = json.loads(input_path.read_text(encoding="utf-8"))
@@ -51,6 +54,8 @@ def load_compare_input(path: str | Path, *, mode: str = "lexical") -> dict[str, 
         return _normalize_verified_result(payload, source=str(input_path))
 
     trace = load_trace(payload, source=str(input_path))
+    if strict and trace.schema_version != TRACE_SCHEMA_VERSION:
+        raise VerificationInputError("Unsupported trace schema version.")
     result = verify_trace(trace, mode=mode)
     result["evidence_integrity"] = audit_evidence_integrity(trace)
     result.setdefault("metadata", {})
@@ -69,7 +74,15 @@ def compare_verifications(
     mode: str = "lexical",
     baseline_integrity: dict[str, Any] | None = None,
     current_integrity: dict[str, Any] | None = None,
+    require_integrity: bool = False,
 ) -> dict[str, Any]:
+    if require_integrity:
+        baseline_id = (baseline.get("metadata") or {}).get("case_id")
+        current_id = (current.get("metadata") or {}).get("case_id")
+        if baseline.get("query") != current.get("query") or (
+            baseline_id is not None and current_id is not None and baseline_id != current_id
+        ):
+            raise VerificationInputError("The candidate must match the baseline question and case.")
     baseline_claims = list(baseline.get("claims") or [])
     current_claims = list(current.get("claims") or [])
     matches = _match_claims(baseline_claims, current_claims, mode=mode)
@@ -100,7 +113,7 @@ def compare_verifications(
 
     changes = sorted(changes, key=_change_sort_key)
     summary = _summary(baseline, current, changes)
-    integrity = compare_integrity(baseline_integrity, current_integrity)
+    integrity = compare_integrity(baseline_integrity, current_integrity, require_integrity=require_integrity)
     new, resolved = integrity["new_issues"], integrity["resolved_issues"]
     summary["claim_regression"] = summary["regression"]
     summary["new_evidence_losses"] = len(new)

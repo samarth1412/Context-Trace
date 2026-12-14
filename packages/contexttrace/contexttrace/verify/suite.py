@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from contexttrace.capture_endpoint import capture_endpoint_trace
+from contexttrace.contracts import INTEGRITY_SUITE_SCHEMA_VERSION, TRACE_SCHEMA_VERSION, VERIFIER_VERSION
 from contexttrace.endpoint_eval import EndpointCaller
-from contexttrace.evidence_integrity import audit_evidence_integrity
+from contexttrace.evidence_integrity import audit_evidence_integrity, compare_integrity
 from contexttrace.verify.compare import compare_verifications
 from contexttrace.verify.qa import qa_trace, validate_qa_verifier
 from contexttrace.verify.schema import RAGTrace, VerificationInputError, load_trace, load_trace_file
@@ -17,6 +18,9 @@ from contexttrace.verify.schema import RAGTrace, VerificationInputError, load_tr
 
 SUITE_SCHEMA_VERSION = "0.1"
 HYBRID_SUITE_SCHEMA_VERSION = "0.2"
+# Readers through 1.3.1 validate verifier names but accept unknown schema
+# numbers. A distinct suite profile makes those readers fail closed.
+INTEGRITY_PROFILE = VERIFIER_VERSION + "+integrity_v1"
 RISK_ORDER = {"pass": 0, "low": 1, "medium": 2, "high": 3}
 
 
@@ -27,10 +31,13 @@ def create_suite_from_trace_files(
     mode: str = "lexical",
     corpus_path: str | Path | None = None,
     verifier: str = "semantic_v1_calibrated",
+    require_integrity: bool = False,
 ) -> dict[str, Any]:
     """Create a portable regression suite from existing RAG trace JSON files."""
 
     validate_qa_verifier(verifier, corpus_path=corpus_path)
+    if require_integrity and verifier != VERIFIER_VERSION:
+        raise VerificationInputError("Required evidence suites use the stable verifier.")
     resolved_paths = _resolve_trace_paths(trace_paths)
     if not resolved_paths:
         raise VerificationInputError("No trace files matched the provided suite inputs.")
@@ -80,6 +87,9 @@ def create_suite_from_trace_files(
     }
     if verifier == "hybrid_v2":
         result.update(schema_version=HYBRID_SUITE_SCHEMA_VERSION, verifier=verifier, experimental=True)
+    if require_integrity:
+        result.update(schema_version=INTEGRITY_SUITE_SCHEMA_VERSION, verifier=INTEGRITY_PROFILE)
+        _validate_suite(result)
     return result
 
 
@@ -126,6 +136,7 @@ def run_suite(
                 mode=resolved_mode,
                 caller=caller,
                 verifier=verifier,
+                require_integrity=suite.get("schema_version") == INTEGRITY_SUITE_SCHEMA_VERSION,
             )
         )
 
@@ -144,6 +155,8 @@ def run_suite(
     }
     if verifier == "hybrid_v2":
         result.update(schema_version=HYBRID_SUITE_SCHEMA_VERSION, verifier=verifier, experimental=True)
+    if suite.get("schema_version") == INTEGRITY_SUITE_SCHEMA_VERSION:
+        result.update(schema_version=INTEGRITY_SUITE_SCHEMA_VERSION, verifier=INTEGRITY_PROFILE)
     return result
 
 
@@ -165,6 +178,7 @@ def add_trace_files_to_suite(
         mode=resolved_mode,
         corpus_path=corpus_path,
         verifier=_suite_verifier(suite),
+        require_integrity=suite.get("schema_version") == INTEGRITY_SUITE_SCHEMA_VERSION,
     )
     existing_cases = [dict(case) for case in suite.get("cases") or []]
     new_cases = [dict(case) for case in created.get("cases") or []]
@@ -283,6 +297,8 @@ def prune_suite_cases(
 
 
 def suite_failures(result: dict[str, Any], fail_on: tuple[str, ...]) -> list[str]:
+    if result.get("schema_version") == INTEGRITY_SUITE_SCHEMA_VERSION:
+        fail_on = tuple(dict.fromkeys((*fail_on, "evidence_integrity", "unknown_integrity", "error")))
     if not fail_on:
         return []
     summary = result.get("summary") or {}
@@ -372,6 +388,7 @@ def _run_case(
     mode: str,
     caller: EndpointCaller | None,
     verifier: str,
+    require_integrity: bool,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     case_id = str(case.get("id") or "case_%s" % (case_index + 1))
@@ -408,8 +425,12 @@ def _run_case(
             # requirements from the original trace, never from the endpoint.
             baseline_integrity=audit_evidence_integrity(baseline_trace),
             current_integrity=current_qa["inspection"]["evidence_integrity"],
+            require_integrity=require_integrity,
         )
         failures = _case_failures(case, current_qa, comparison)
+        integrity = comparison["evidence_integrity"]
+        if require_integrity and integrity["unknown"] and not integrity["unmatched_baseline"]:
+            failures.append("evidence integrity unknown (incomplete coverage)")
         status = "failed" if failures else "passed"
         return {
             "id": case_id,
@@ -616,6 +637,10 @@ def _qa_snapshot(qa_result: dict[str, Any]) -> dict[str, Any]:
 
 def _suite_verifier(suite: dict[str, Any]) -> str:
     verifier = suite.get("verifier", "semantic_v1_calibrated")
+    if suite.get("schema_version") == INTEGRITY_SUITE_SCHEMA_VERSION:
+        if verifier != INTEGRITY_PROFILE:
+            raise VerificationInputError("Suite schema 0.3 requires the integrity_v1 profile.")
+        return VERIFIER_VERSION
     validate_qa_verifier(verifier)
     return verifier
 
@@ -623,6 +648,9 @@ def _suite_verifier(suite: dict[str, Any]) -> str:
 def _validate_suite(payload: Any) -> None:
     if not isinstance(payload, dict):
         raise VerificationInputError("suite must be a JSON object.")
+    version = payload.get("schema_version", SUITE_SCHEMA_VERSION)
+    if version not in (SUITE_SCHEMA_VERSION, HYBRID_SUITE_SCHEMA_VERSION, INTEGRITY_SUITE_SCHEMA_VERSION):
+        raise VerificationInputError("Unsupported suite schema version.")
     verifier = _suite_verifier(payload)
     if payload.get("schema_version") == HYBRID_SUITE_SCHEMA_VERSION and verifier != "hybrid_v2":
         raise VerificationInputError("Suite schema 0.2 requires an explicit hybrid_v2 verifier.")
@@ -634,6 +662,15 @@ def _validate_suite(payload: Any) -> None:
     for index, case in enumerate(cases):
         if not isinstance(case, dict):
             raise VerificationInputError("suite cases[%s] must be an object." % index)
+        if version == INTEGRITY_SUITE_SCHEMA_VERSION:
+            if not isinstance(case.get("baseline_trace"), dict):
+                raise VerificationInputError("Required evidence suites need an embedded baseline trace.")
+            trace = load_trace(case["baseline_trace"])
+            if trace.schema_version != TRACE_SCHEMA_VERSION or trace.query != case.get("query"):
+                raise VerificationInputError("Invalid baseline trace version or mismatched suite question.")
+            audit = audit_evidence_integrity(trace)
+            if compare_integrity(audit, audit, require_integrity=True)["unknown"]:
+                raise VerificationInputError("Capture all baseline contexts and declare at least one required item.")
         baseline_qa = case.get("baseline_qa") or {}
         if not isinstance(baseline_qa, dict):
             raise VerificationInputError("suite cases[%s] baseline_qa must be an object." % index)

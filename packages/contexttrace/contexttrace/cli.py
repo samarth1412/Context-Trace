@@ -691,6 +691,7 @@ def suite_group() -> None:
 @click.option("--verifier", default="semantic_v1_calibrated", show_default=True, type=click.Choice(QA_VERIFIERS), help="Verifier saved in the suite. hybrid_v2 is experimental and opt-in.")
 @click.option("--mode", default="lexical", show_default=True, type=click.Choice(BASIC_VERIFY_MODES), help="Evidence scoring mode for baseline QA.")
 @click.option("--corpus", "corpus_path", default=None, help="Optional local corpus directory or file for baseline retrieval/corpus audit.")
+@click.option("--require-integrity", is_flag=True, help="Require baseline evidence and complete coverage on every replay (suite 0.3).")
 def suite_create_command(
     trace_json: tuple[str, ...],
     out: str,
@@ -698,12 +699,14 @@ def suite_create_command(
     verifier: str,
     mode: str,
     corpus_path: Optional[str],
+    require_integrity: bool,
 ) -> int:
     """Create a suite from saved portable RAG trace files."""
 
     try:
         suite = create_suite_from_trace_files(
             trace_json,
+            require_integrity=require_integrity,
             name=name,
             verifier=verifier,
             mode=mode,
@@ -718,6 +721,8 @@ def suite_create_command(
     if suite.get("verifier") == "hybrid_v2":
         click.echo("Verifier: hybrid_v2 (experimental; retained for add and run)")
     click.echo("Policy: saved cases must pass on replay")
+    if require_integrity:
+        click.echo("Evidence: required, including complete capture (suite 0.3)")
     return 0
 
 
@@ -1335,7 +1340,10 @@ def audit_benchmark_command(mode: str, case_set: str, json_output: bool, report:
 @cli.command("compare")
 @click.argument("baseline_json")
 @click.argument("current_json")
-@click.option("--json", "json_output", is_flag=True, help="Print the full comparison result as JSON.")
+@click.option("--ci", is_flag=True, help="Redact results, write a GitHub summary and fail on regressions or incomplete evidence by default.")
+@click.option("--show-ids", is_flag=True, help="Include reviewed public baseline IDs in --ci output.")
+@click.option("--report-only", is_flag=True, help="Warn on --ci policy failures. Input errors still fail.")
+@click.option("--json", "json_output", is_flag=True, help="Print comparison JSON. Redacted with --ci.")
 @click.option("--report", is_flag=True, help="Generate a local HTML regression report.")
 @click.option("--out", default=None, help="HTML report path. Implies --report when provided.")
 @click.option("--mode", default="lexical", show_default=True, type=click.Choice(BASIC_VERIFY_MODES), help="Evidence scoring mode for raw trace inputs.")
@@ -1343,6 +1351,9 @@ def audit_benchmark_command(mode: str, case_set: str, json_output: bool, report:
 def compare_command(
     baseline_json: str,
     current_json: str,
+    ci: bool,
+    show_ids: bool,
+    report_only: bool,
     json_output: bool,
     report: bool,
     out: Optional[str],
@@ -1350,6 +1361,18 @@ def compare_command(
     fail_on: tuple[str, ...],
 ) -> int:
     """Compare two portable RAG traces or verification JSON outputs."""
+
+    if ci:
+        if report or out or mode != "lexical":
+            raise click.UsageError("--ci supports only the offline lexical mode and excludes HTML reports.")
+        from contexttrace.verify.ci import run_ci
+
+        return run_ci(
+            baseline_json, current_json, fail_on=fail_on, report_only=report_only,
+            show_ids=show_ids, json_output=json_output,
+        )
+    if show_ids or report_only:
+        raise click.UsageError("--show-ids and --report-only require --ci.")
 
     try:
         result = compare_trace_files(baseline_json, current_json, mode=mode)
