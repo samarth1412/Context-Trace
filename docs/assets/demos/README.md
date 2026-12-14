@@ -5,6 +5,7 @@
 [Walkthrough](atlas-walkthrough.mp4) · [Captions](atlas-walkthrough.vtt) ·
 [Recording script](../../../scripts/record_walkthrough.py)
 
+The [link preview](../contexttrace-preview.png) renders the homepage at 1200×630.
 The silent clip shows six five-second views. It captures the local product
 page and dashboard in Chrome, then renders the actual comparison results
 from the SDK. The data comes from the synthetic returns policy.
@@ -13,6 +14,7 @@ From the repository root with Chrome installed, run
 
 ```bash
 python -m pip install ./packages/contexttrace playwright imageio-ffmpeg
+python scripts/build_link_preview.py
 python scripts/record_walkthrough.py
 python scripts/build_trial_kit.py
 python scripts/check_showcase.py

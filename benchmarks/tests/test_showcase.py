@@ -1,4 +1,5 @@
 import json
+from struct import unpack
 from zipfile import ZipFile
 
 from scripts.build_trial_kit import ROOT, build
@@ -41,5 +42,29 @@ def test_showcase_matches_recorded_runs():
         assert report["answer_support"]["after"] == 1
         assert report["status"] == status
         assert run["items"][1]["text"] == "The item must be unused."
-        assert run["candidate"]["columns"][1]["order"] == ["window", "eligibility"]
+        stages = run["candidate"]["columns"]
+        assert stages[1]["order"] == ["window", "eligibility"]
+        # The homepage follows the two rules. The detailed view also tracks the questions.
+        rules = [i for i, item in enumerate(run["items"]) if item["role"] == "answer"]
+        assert [run["items"][i]["text"] for i in rules] == [
+            "The item must be unused.",
+            "Atlas accepts returns within 30 days.",
+        ]
+        assert all(
+            stage["states"][i] == "present" for stage in stages[:2] for i in rules
+        )
+        final = stages[-1]["states"]
+        assert final[rules[1]] == "present"
+        assert final[rules[0]] == ("missing" if status == "block" else "present")
     assert first["issues"][0]["transformation"] == "compression"
+
+
+def test_homepage_has_a_shareable_preview():
+    page = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+    image = "assets/contexttrace-preview.png"
+    public = "https://samarth1412.github.io/Context-Trace/"
+    assert f'property="og:image" content="{public}{image}"' in page
+    assert 'name="twitter:card" content="summary_large_image"' in page
+    png = (ROOT / "docs" / image).read_bytes()
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    assert unpack(">II", png[16:24]) == (1200, 630)
