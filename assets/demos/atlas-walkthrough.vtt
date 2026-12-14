@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+A returns assistant still says “30 days.” What happened to the eligibility rule?
+
+00:00:05.000 --> 00:00:10.000
+The answer still scores 100%. Only three of four required items survived.
+
+00:00:10.000 --> 00:00:15.000
+Reranking kept the clause. Compression dropped “The item must be unused.”
+
+00:00:15.000 --> 00:00:20.000
+The repair keeps both lines of the eligibility FAQ during compression.
+
+00:00:20.000 --> 00:00:25.000
+A fresh run retains all four items. Answer support stays at 100%.
+
+00:00:25.000 --> 00:00:30.000
+Run the same checks in CI. The regression blocks and the repair passes.
