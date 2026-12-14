@@ -18,6 +18,7 @@ from contexttrace.integrations.langchain import (
     ContextTraceCallbackHandler,
     bind_langchain_evidence_lineage,
 )
+from contexttrace.integrations.langchain_stages import LangChainEvidence, bind_langchain_qa
 from contexttrace.integrations.langgraph import ContextTraceLangGraphTracer
 from contexttrace.integrations.llamaindex import (
     ContextTraceLlamaIndexCallbackHandler,
@@ -30,6 +31,8 @@ from contexttrace.repair import build_repair_plan, render_repair_plan, write_rep
 from contexttrace.report import ReportGenerator
 
 __all__ = [
+    "LangChainEvidence",
+    "bind_langchain_qa",
     "AsyncContextTrace",
     "ContextTrace",
     "ContextTraceConfig",

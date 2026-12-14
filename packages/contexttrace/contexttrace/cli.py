@@ -460,7 +460,14 @@ def inspect_command(trace_json: str, json_output: bool, fail_on: tuple[str, ...]
     )
     for issue in integrity["issues"]:
         detail = issue.get("item_role") or issue.get("observed")
-        click.echo("- %s [%s]: %s" % (issue["type"], issue["selected_context_id"], detail))
+        label = issue["selected_context_id"] or issue["source_unit_id"]
+        if issue.get("after_stage"):
+            detail += " (after %s through %s)" % (issue["after_stage"], issue["through_stage"])
+        elif issue.get("transformation"):
+            detail += " at " + issue["transformation"]
+        click.echo("- %s [%s]: %s" % (issue["type"], label, detail))
+    if integrity.get("capture_gaps"):
+        click.echo("Incomplete stage capture: " + ", ".join(integrity["capture_gaps"]))
 
     warnings = result["warnings"]
     if warnings:

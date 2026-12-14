@@ -15,8 +15,10 @@ EVIDENCE_METADATA_KEY = "contexttrace_evidence"
 LINKED_PART_DROPPED = "linked_part_dropped"
 MATERIAL_SPAN_DROPPED = "material_span_dropped"
 SELECTED_TEXT_NOT_IN_SOURCE = "selected_text_not_in_source"
+SOURCE_UNIT_DROPPED = "source_unit_dropped"
 INVALID_LINEAGE = "invalid_lineage"
 INTEGRITY_FIXES = {
+    SOURCE_UNIT_DROPPED: "Retain the required source through selection or revise the reviewed policy.",
     LINKED_PART_DROPPED: "Preserve the complete linked source unit through context selection.",
     MATERIAL_SPAN_DROPPED: "Preserve the declared material span or reject the shortened selection.",
     SELECTED_TEXT_NOT_IN_SOURCE: "Repair or recapture source lineage before relying on the selected context.",
@@ -27,6 +29,7 @@ def integrity_unknown(audit: dict[str, Any] | None) -> bool:
     """No captured contexts (including an empty trace) cannot establish coverage."""
     return (
         not audit or audit["status"] == "not_captured" or audit["summary"]["unknown_contexts"] > 0
+        or bool(audit.get("capture_gaps"))
     )
 
 
@@ -59,6 +62,19 @@ def build_evidence_lineage(
 def audit_evidence_integrity(trace: RAGTrace) -> dict[str, Any]:
     """Report observed evidence loss from explicitly captured lineage metadata."""
 
+    if EVIDENCE_METADATA_KEY in trace.metadata:
+        from contexttrace.stages import assess_stages
+
+        try:
+            units, gaps = assess_stages(trace)
+        except ValueError as exc:
+            return _audit([_invalid_context("stages", str(exc))])
+        result = _audit(units)
+        result["capture_gaps"] = gaps
+        if gaps and result["status"] == "complete":
+            result["status"] = "partial"
+        return result
+
     counts_by_id = Counter(context.id for context in trace.contexts)
     assessments = [
         _assess_context(context)
@@ -66,6 +82,10 @@ def audit_evidence_integrity(trace: RAGTrace) -> dict[str, Any]:
         else _invalid_context(context.id, "Duplicate selected context ID.")
         for context in trace.contexts
     ]
+    return _audit(assessments)
+
+
+def _audit(assessments: list[dict[str, Any]]) -> dict[str, Any]:
     captured = [item for item in assessments if item["capture_status"] == "captured"]
     unknown = [item for item in assessments if item["capture_status"] != "captured"]
     issues = [issue for item in captured for issue in item["issues"]]
@@ -85,7 +105,7 @@ def audit_evidence_integrity(trace: RAGTrace) -> dict[str, Any]:
         "schema_version": "1.0",
         "status": status,
         "summary": {
-            "total_contexts": len(trace.contexts),
+            "total_contexts": len(assessments),
             "assessed_contexts": len(captured),
             "unknown_contexts": len(unknown),
             "issue_count": len(issues),
@@ -103,7 +123,7 @@ def _context_findings(context: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         {
             **{key: value for key, value in issue.items() if key != "missing_text"},
-            "transformation": context["transformation"],
+            "transformation": issue.get("transformation", context["transformation"]),
         }
         for issue in context["issues"]
     ]
@@ -124,12 +144,19 @@ def _captured_units(
     for context in (audit or {}).get("contexts", []):
         if context["capture_status"] == "captured":
             key = (context["source_unit_id"], context["transformation"])
-            groups.setdefault(key, {})[context["selected_context_id"]] = context
+            selection_id = context["selected_context_id"] or context["source_unit_id"]
+            groups.setdefault(key, {})[selection_id] = context
     return groups
 
 
 def _issues_by_item(context: dict[str, Any]) -> dict:
-    return {(issue["type"], issue.get("item_id")): issue for issue in _context_findings(context)}
+    # Staged units enforce unique item IDs across part types. A previously
+    # missing item stays missing when a selector later drops its entire unit.
+    return {
+        ("required" if context.get("stages") and issue.get("item_id") else issue["type"],
+         issue.get("item_id")): issue
+        for issue in _context_findings(context)
+    }
 
 
 def compare_integrity(
@@ -174,6 +201,8 @@ def compare_integrity(
                 for item, issue in old.items():
                     if item in now or (SELECTED_TEXT_NOT_IN_SOURCE, None) in now:
                         continue
+                    if right.get("stages") and right["assessed_items"] < right["required_items"]:
+                        continue
                     if item[0] == LINKED_PART_DROPPED and right["assessed_items"] < right["required_items"]:
                         continue
                     resolved.append(issue)
@@ -191,6 +220,7 @@ def compare_integrity(
             "retained": retained,
         },
         "baseline_status": (baseline or {}).get("status", "not_captured"),
+        "capture_gaps": (current or {}).get("capture_gaps", []),
         "current_status": (current or {}).get("status", "not_captured"),
         "unknown": unknown or bool(unmatched) or bool(after.keys() - before.keys()),
         "coverage_regressed": current is not None and bool(unmatched),
@@ -232,6 +262,8 @@ def _assess_context(context: TraceContext) -> dict[str, Any]:
     source = _normalize(source_text)
     if not selected or selected == "[chunk text redacted]":
         return _invalid_context(context.id, "Selected text is absent or redacted.")
+    if any("start" in item for item in linked_parts + material_spans):
+        return _invalid_context(context.id, "Exact offsets require stage capture.")
 
     required_links = sum(part["required"] for part in linked_parts)
     required_spans = sum(span["required"] for span in material_spans)
@@ -308,6 +340,7 @@ def _contract_digest(source: str, links: list[dict], spans: list[dict]) -> str:
     # source or changed required items, however, need a new reviewed baseline.
     required = sorted(
         (kind, item["id"], item["role"], _normalize(item["text"]))
+        + ((item["start"],) if "start" in item else ())
         for kind, items in (("linked", links), ("span", spans))
         for item in items
         if item["required"]
@@ -332,6 +365,8 @@ def _build_parts(
     for index, part in enumerate(parts):
         if _normalize(part["text"]) not in source:
             raise ValueError("%s[%s].text must be present in source_text." % (field, index))
+        if "start" in part and not source_text.startswith(part["text"], part["start"]):
+            raise ValueError("A declared source offset does not match the required text.")
     return parts
 
 
@@ -341,19 +376,25 @@ def _part(value: Any, index: int, field: str) -> dict[str, Any]:
     required = value.get("required", True)
     if not isinstance(required, bool):
         raise ValueError("%s[%s].required must be a boolean." % (field, index))
-    return {
+    part = {
         "id": _required_text(value.get("id"), "%s[%s].id" % (field, index)),
         "role": _required_text(value.get("role"), "%s[%s].role" % (field, index)),
         "text": _required_text(value.get("text"), "%s[%s].text" % (field, index)),
         "required": required,
     }
+    if "start" in value:
+        start = value["start"]
+        if type(start) is not int or start < 0:
+            raise ValueError("Source offsets must be non-negative integers.")
+        part["start"] = start
+    return part
 
 
 def _issue(
     *,
     issue_type: str,
     severity: str,
-    context_id: str,
+    context_id: str | None,
     source_unit_id: str,
     observed: str,
     item: dict[str, Any] | None = None,

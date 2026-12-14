@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from contexttrace.contracts import EVIDENCE_CHECK_SCHEMA_VERSION
-from contexttrace.evidence_integrity import INTEGRITY_FIXES
+from contexttrace.evidence_integrity import INTEGRITY_FIXES, SELECTED_TEXT_NOT_IN_SOURCE
 from contexttrace.verify.compare import compare_failures, compare_trace_files
 
 DEFAULT_GATES = ("any_regression", "unknown_integrity")
@@ -67,6 +67,9 @@ def compare_for_ci(
                     "role": _label(issue.get("item_role"), show_ids),
                 }
             )
+            if "after_stage" in issue:
+                findings[-1]["after_stage"] = _label(issue["after_stage"], show_ids)
+                findings[-1]["through_stage"] = _label(issue["through_stage"], show_ids)
     if diff["unknown"] and not diff["unmatched_baseline"]:
         code = "incomplete_capture" if requirements["expected"] else "no_requirements"
         findings.append({"change": "unknown", "code": code})
@@ -110,21 +113,18 @@ def render_ci_summary(report: dict[str, Any]) -> str:
     before = _retention(items["baseline_retained"], items["baseline_assessed"], expected)
     after = _retention(items["retained"], items["assessed"], expected)
     support = report["answer_support"]
-    heading = (
-        "Evidence regression detected"
-        if report["new_losses"]
-        else (
-            "Cannot assess all evidence"
-            if report["unknown"]
-            else "Answer regression detected"
-            if report["claim_regression"]
-            else "Review existing evidence issues"
-            if report["current_issues"]
-            else "Evidence restored"
-            if report["resolved_losses"]
-            else "Checks passed"
-        )
-    )
+    if report["new_losses"]:
+        heading = "Evidence regression detected"
+        if all(f["code"] == SELECTED_TEXT_NOT_IN_SOURCE for f in report["findings"] if f["change"] == "new"):
+            heading = "Verbatim mismatch · semantic impact unknown"
+    elif report["unknown"]:
+        heading = "Cannot assess all evidence"
+    elif report["claim_regression"]:
+        heading = "Answer regression detected"
+    elif report["current_issues"]:
+        heading = "Review existing evidence issues"
+    else:
+        heading = "Evidence restored" if report["resolved_losses"] else "Checks passed"
     lines = [f"## ContextTrace · {report['status'].upper()} · {heading}", ""]
     if report["case"] != "—":
         lines.extend([f"Case `{report['case']}`", ""])
@@ -156,6 +156,8 @@ def render_ci_summary(report: dict[str, Any]) -> str:
             stage, source, item, role = (
                 finding.get(k, "—") for k in ("stage", "source", "item", "role")
             )
+            if "after_stage" in finding:
+                stage = f"{finding['after_stage']} → {finding['through_stage']} (interval)"
             label = f"`{item}` ({role})" if role != "—" else f"`{item}`"
             lines.append(f"| {change} | `{stage}` | `{source}` | {label} | `{finding['code']}` |")
         if len(report["findings"]) > 20:

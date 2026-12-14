@@ -298,6 +298,10 @@ def render_repair_plan(plan: dict[str, Any]) -> str:
             lines.append("Selected context: `%s`" % item["selected_context_id"])
         if item.get("source_unit_id"):
             lines.append("Captured source unit: `%s`" % item["source_unit_id"])
+        if item.get("after_stage"):
+            lines.append("Loss occurred after `%s` through `%s`." % (item["after_stage"], item["through_stage"]))
+        elif item.get("transformation"):
+            lines.append("Selection stage: `%s`" % item["transformation"])
         if item.get("missing_item_id"):
             lines.append("Missing captured item: `%s`" % item["missing_item_id"])
         if item.get("missing_item_role"):
@@ -432,6 +436,9 @@ def _repair_evidence(
                 "selected_context_id": issue.get("selected_context_id"),
                 "source_unit_id": issue.get("source_unit_id"),
                 "missing_item_id": issue.get("item_id"),
+                "transformation": issue.get("transformation"),
+                "after_stage": issue.get("after_stage"),
+                "through_stage": issue.get("through_stage"),
                 "missing_item_role": issue.get("item_role"),
                 "missing_text": issue.get("missing_text"),
             }
