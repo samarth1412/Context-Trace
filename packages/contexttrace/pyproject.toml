@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contexttrace"
-version = "1.6.0rc1"
+version = "1.6.0"
 description = "Local-first evidence-chain debugger for RAG and AI agent claim grounding, citation checks, root-cause diagnosis, and regression tests."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -42,7 +42,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/samarth1412/Context-Trace"
+Homepage = "https://samarth1412.github.io/Context-Trace/"
 Documentation = "https://github.com/samarth1412/Context-Trace/tree/main/docs"
 Repository = "https://github.com/samarth1412/Context-Trace"
 Issues = "https://github.com/samarth1412/Context-Trace/issues"
@@ -119,6 +119,7 @@ include = ["contexttrace*"]
 [tool.setuptools.package-data]
 contexttrace = [
     "py.typed",
+    "github.yml",
     "verify/*.json",
     "verify/rulepacks/*.yaml",
     "verify/semantic_core_v2/rulepacks/*.json",

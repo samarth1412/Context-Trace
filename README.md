@@ -8,32 +8,37 @@
 
 **Catch evidence your RAG pipeline drops, even when the answer still scores 100%.**
 
-ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
-query through retrieved context, answer claims, citations, verdicts, root cause,
-repair guidance, and CI regression tests.
+[**Open the live demo**](https://samarth1412.github.io/Context-Trace/demo/) ·
+[Product tour](https://samarth1412.github.io/Context-Trace/) ·
+[Watch 30 seconds](https://samarth1412.github.io/Context-Trace/assets/demos/atlas-walkthrough.mp4) ·
+[Install in CI](docs/ci.md)
 
-## Explore a regression · 1.6.0rc1
+ContextTrace is a local Python SDK and CLI for tracing required evidence through
+reranking and compression. Review what changed and check the repair in CI.
+
+```bash
+python -m pip install --upgrade contexttrace
+contexttrace quickstart
+```
+
+Open the printed link to review the regression and repair. Run
+`contexttrace init --ci` in your repository root to generate a report-only
+GitHub workflow, a synthetic baseline and an editable capture script.
+Inspect the synthetic files before committing. No API keys are required.
+
+## Explore a regression · 1.6.0
 
 The Atlas assistant still scores 100% on answer support. One clause about
 return eligibility disappears during compression. Follow its path in the
 dashboard, inspect the text and open the repaired run.
 
-[![A missing answer highlighted in the ContextTrace evidence flow](docs/demo/preview.png)](docs/demo/index.html)
+[![A missing answer highlighted in the ContextTrace evidence flow](docs/demo/preview.png)](https://samarth1412.github.io/Context-Trace/demo/)
 
-**[Watch the 30-second walkthrough](docs/assets/demos/atlas-walkthrough.mp4)** ·
 [Open the offline product tour](docs/index.html) ·
 [Read the engineering case study](docs/evidence-case-study.md) ·
-[Release notes](release/v1.6.0rc1.md)
+[Release notes](release/v1.6.0.md)
 
-Open `docs/index.html` locally. To run the example from this checkout, use
-a fresh Python environment. The release candidate is local.
-
-```bash
-python -m pip install ./packages/contexttrace
-contexttrace quickstart
-```
-
-The command creates three portable traces and an interactive review. Replay
+The quickstart creates three portable traces and an interactive review. Replay
 the printed checks to see the regression exit 1 and the repair exit 0.
 Use `contexttrace dashboard --demo --out demo.html` for the full explorer.
 Seven synthetic runs cover a lost answer, a removed document, a capture gap,
@@ -66,8 +71,7 @@ the failure likely happened, and how to keep it from coming back. It is not a
 hosted dashboard. Traces, reports, judge cache, and SQLite state stay local by
 default.
 
-This candidate builds on **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
-tested on Python 3.10 through 3.13.
+See the [1.6.0 guide](docs/quickstart.md) for installation and local tracing.
 
 ## Find the step that dropped a condition
 

@@ -2,12 +2,12 @@
 
 ContextTrace is local-first. You can trace a RAG pipeline, evaluate citation support, and generate reports without running a backend server.
 
-## Reproduce a regression with the release candidate
+## Reproduce a regression
 
-In a fresh virtual environment at the repository root, run
+In a fresh Python 3.10+ virtual environment, run
 
 ```bash
-python -m pip install ./packages/contexttrace
+python -m pip install --upgrade contexttrace
 contexttrace quickstart
 ```
 
@@ -19,12 +19,17 @@ the return window. Only the repaired prompt keeps the unused-item rule.
 cd .contexttrace/quickstart
 contexttrace compare baseline.json candidate.json --ci --show-ids
 contexttrace compare baseline.json fixed.json --ci --show-ids
+cd ../..
 ```
 
 Run the commands separately. The first comparison should exit 1, the second
 should exit 0. Use `--out DIR` on quickstart to change where the files go.
 The command preserves existing files. Next, [capture your own LangChain
-steps](stage-evidence.md) or [review seven examples](demo/index.html).
+steps](stage-evidence.md) or [review seven examples](https://samarth1412.github.io/Context-Trace/demo/).
+
+To install a pull request check, run `contexttrace init --ci` in your
+application repository. The [CI guide](ci.md) explains how to adapt the
+generated starter. Plain `contexttrace init` sets up local tracing separately.
 
 ## 1. Install the published version for general tracing
 

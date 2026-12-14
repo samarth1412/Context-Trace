@@ -4,7 +4,10 @@ This offline app selects sentences from a fictional policy and extracts an answe
 
 ## Reproduce a pull request
 
-Use the ContextTrace 1.4.0 development wheel or source install. In a ContextTrace checkout, run `python -m pip install ./packages/contexttrace` from the repository root and change to `examples/evidence_ci`. In the standalone sample, start here with the same CLI on your path.
+Install with `python -m pip install --upgrade contexttrace` and change to
+`examples/evidence_ci`. This fixture covers one selection boundary. For a
+two-stage example in your own repo, use `contexttrace init --ci` and follow
+the [setup guide](../../docs/ci.md).
 
 ```bash
 python -I pipeline.py --sentences 1 > candidate.json
@@ -29,7 +32,7 @@ Expect exit 1 and 0/3 assessed. The check has insufficient evidence to say a cla
 
 ## Run in GitHub Actions
 
-Copy this directory, including `.github`, to the root of a separate repository. The [workflow](.github/workflows/evidence.yml) pins an exact ContextTrace development commit. That commit must be available in the referenced repository before a hosted run. If the release is squash-merged, update the pin to the published commit.
+Copy this directory, including `.github`, to the root of a separate repository. The [workflow](.github/workflows/evidence.yml) pins a reviewed ContextTrace commit that also understands staged traces.
 
 Start the base branch with the reviewed `baseline.json`. In a pull request, change `SENTENCE_LIMIT` to 1 in `pipeline.py`. Restore it to 2 in the next commit. The workflow runs the current app on each update, reads the baseline from the PR base commit and writes the comparison to the job summary. Public identifiers are enabled only because these labels are fictional.
 

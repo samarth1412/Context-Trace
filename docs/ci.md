@@ -1,12 +1,81 @@
 # Evidence Regression CI
 
+## Add a check in your application
+
+From your repository root, run
+
+```bash
+python -m pip install --upgrade contexttrace
+contexttrace init --ci
+```
+
+The command tries a synthetic FAQ regression and its repair locally. It
+creates three files, leaves your tracing configuration alone and stops if a
+file has been edited. No Git operations or model calls run during setup.
+
+| File | Purpose |
+|---|---|
+| `evals/contexttrace/capture.py` | Rebuild the candidate from this revision's selectors. |
+| `evals/contexttrace/baseline.json` | Review four required FAQ fields in the original documents. |
+| `.github/workflows/contexttrace.yml` | Compare on pull requests and manual runs with read-only repository access. |
+
+Try both outcomes before committing anything.
+
+```bash
+python evals/contexttrace/capture.py --truncate --out .contexttrace/candidate.json
+contexttrace compare evals/contexttrace/baseline.json .contexttrace/candidate.json --ci --report-only
+python evals/contexttrace/capture.py --out .contexttrace/candidate.json
+contexttrace compare evals/contexttrace/baseline.json .contexttrace/candidate.json --ci --report-only
+```
+
+Expect `WARN` for a dropped answer (3/4 kept) and `PASS` for the repair
+(4/4 kept). Both comparisons must assess all four items. Remove
+`--report-only` to enforce the gate locally. Keep `.contexttrace/` out of Git.
+
+Review and commit only the three generated files. A PR that introduces the
+baseline displays a setup notice and skips comparison. After merging the
+baseline, choose **Actions → ContextTrace evidence → Run workflow**. Then set
+`TRUNCATE = True` on a test branch to see the warning on a real PR. A missing
+or invalid input still fails a comparison in report-only mode.
+
+### Connect an existing pipeline
+
+Replace the synthetic body of `pipeline` in the generated script. Use
+stable IDs on full documents, preserve `metadata["contexttrace_parent"]`
+across selectors, and provide one triple of document, question and required
+answer per row. The generated `capture_faq` wraps each selector once.
+
+```python
+def pipeline(revision):
+    from my_app import faq_rows, question, rerank, compress, generate
+
+    return capture_faq(
+        faq_rows(), question, rerank, compress, generate,
+        case_id="returns_faq", revision=revision,
+    )
+```
+
+Replace `my_app` with your installed application package. In the workflow,
+install its dependencies before capture. Use sanitized fixtures and a
+deterministic answer function for untrusted pull requests. Generate a
+separate proposed baseline on a known-good revision and inspect it locally
+before replacing the example in a reviewed commit. Never commit customer
+content. Keep private checks local. See [async selectors and the capture
+contract](stage-evidence.md) for production integrations.
+
+The generated check runs in advisory mode. When the warnings are useful,
+change `report_only` to `"false"`. GitHub branch rules control whether a
+failing check prevents a merge.
+
+## Review a result
+
 Use the [offline dashboard](dashboard.md) to review the same decision
-locally. In the 1.6.0 development build, `compare --ci --semantic-model PATH`
+locally. In 1.6.0, `compare --ci --semantic-model PATH`
 adds optional bidirectional FAQ review. Strict gates remain the default.
 Only `--allow-paraphrases` can turn a qualifying mismatch into a warning.
 Use private traces only on trusted machines.
 
-For 1.5.0 development builds, [stage capture](stage-evidence.md) distinguishes
+[Stage capture](stage-evidence.md) distinguishes
 a confirmed source removal from an unobserved step. Pin an action revision
 that includes the staged reader when comparing these traces.
 
@@ -17,10 +86,10 @@ The [job summary](../examples/evidence_ci/results/regression.md) identifies
 the item, stage and source with a concrete repair. These snapshots were
 generated locally using the same composite action as the PR workflow.
 
-## Start locally
+## Run the single-selection example locally
 
-Install this branch with `python -m pip install ./packages/contexttrace`
-or use a 1.4.0 wheel. The comparison runs offline. Start with synthetic
+From a ContextTrace source checkout, install `python -m pip install ./packages/contexttrace`.
+The comparison runs offline. Start with synthetic
 data and a reviewed, passing baseline. Capture the original source, stable
 source ID, transformation and required spans or linked parts in
 `contexttrace_evidence`. The [working selector](../examples/evidence_ci/pipeline.py)
@@ -54,8 +123,8 @@ letters, digits, dots, hyphens or underscores.
    to `.github/workflows/evidence.yml` in the application repository.
    Change the capture command and the two paths for your app. The example
    uses public synthetic identifiers. Remove `show_ids` for private labels.
-3. The pinned development commit must exist on GitHub before use. Update
-   the pin if it was squash-merged. The comparison action installs the SDK
+3. The action is pinned to a reviewed revision that supports staged traces.
+   The comparison action installs the SDK
    from its own revision into an isolated environment. Dependency installation
    needs a Python package index. No model credentials or backend are needed.
 4. Start with `report_only: "true"`, review warnings, then remove that input.
@@ -64,7 +133,7 @@ letters, digits, dots, hyphens or underscores.
 
 ```yaml
 - name: Check the current selection
-  uses: samarth1412/Context-Trace/.github/actions/contexttrace-rag-eval@c965785d0042ba1935532daf6c7072629e835d8c
+  uses: samarth1412/Context-Trace/.github/actions/contexttrace-rag-eval@dc6b127c72899adf7b42c9344b55d6ccf9963ec1
   with:
     mode: compare
     baseline_path: baseline.json

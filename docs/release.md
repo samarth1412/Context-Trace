@@ -42,11 +42,12 @@ may appear in either archive.
 
 ## Publish
 
-The `Release Python SDK` GitHub Actions workflow reads the project-scoped
-`PYPI_API_TOKEN` from the protected `pypi` environment. Run it manually with
-`publish_target=testpypi` for a release candidate, then with
-`publish_target=pypi` after verification. Issue #29 tracks migration to PyPI
-trusted publishing so the long-lived token can be retired.
+The `Release Python SDK` workflow uses trusted publishing through the
+`pypi` environment. Select the tested revision and verify its full SHA.
+Choose `publish_target=none` for a build without uploads. For publication,
+select `publish_target=pypi` after checks pass. Use `testpypi` only for an
+intentional test-index upload. Download `contexttrace-dist` from the
+publishing run and compare its digests with the files listed by PyPI.
 
 Tag the exact tested commit:
 
@@ -58,7 +59,14 @@ git push origin vX.Y.Z
 Create a GitHub release from that tag using `release/vX.Y.Z.md` and attach the
 built wheel, source distribution, and versioned benchmark evidence archive.
 
-Build the evidence archive from the canonical local bundles with:
+For staged evidence releases, use the checked-in public study files at the
+tagged revision. This excludes private responses, models and local traces.
+
+```bash
+git archive --format=zip --prefix=contexttrace-benchmark-evidence-vX.Y.Z/ -o contexttrace-benchmark-evidence-vX.Y.Z.zip vX.Y.Z benchmarks/stage_evidence benchmarks/real_world_rag/prompt-results.md benchmarks/real_world_rag/prompt_results.json benchmarks/real_world_rag/prompt_replay.py
+```
+
+For the older calibration studies, build from the canonical local bundles.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/package_benchmark_evidence.ps1 -Version X.Y.Z
@@ -71,6 +79,8 @@ Install from PyPI in a new virtual environment and run:
 ```bash
 python -m pip install contexttrace==X.Y.Z
 contexttrace --version
+contexttrace quickstart
+contexttrace init --ci
 contexttrace init
 contexttrace demo --dataset refund_policy
 contexttrace report --last

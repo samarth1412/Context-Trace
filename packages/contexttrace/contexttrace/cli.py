@@ -105,7 +105,19 @@ def cli(ctx: click.Context, config_path: Optional[str]) -> None:
 @cli.command()
 @click.option("--path", default="contexttrace.yaml", help="Configuration file to write.")
 @click.option("--force", is_flag=True, help="Overwrite an existing config file.")
-def init(path: str, force: bool) -> None:
+@click.option("--ci", is_flag=True, help="Create and test an advisory GitHub Actions check for a sample FAQ.")
+def init(path: str, force: bool, ci: bool) -> None:
+    """Initialize local tracing or use --ci for a standalone pull request check."""
+    if ci:
+        if force or path != "contexttrace.yaml":
+            raise click.UsageError("--path and --force apply only to local tracing setup.")
+        from contexttrace.quickstart import init_ci
+
+        try:
+            click.echo(init_ci(Path.cwd()))
+        except (ValueError, OSError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        return
     config_path = write_default_config(path, overwrite=force)
     config = load_config(config_path=config_path)
     Path(config.local_store_dir).mkdir(parents=True, exist_ok=True)

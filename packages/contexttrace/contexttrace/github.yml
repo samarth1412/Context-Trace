@@ -1,0 +1,48 @@
+name: ContextTrace evidence
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check for a reviewed baseline
+        id: baseline
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          file=evals/contexttrace/baseline.json
+          git cat-file -e "$BASE^{commit}"
+          if ! git cat-file -e "$BASE:$file" 2>/dev/null; then
+            git diff --name-only --diff-filter=A "$BASE" HEAD -- "$file" | grep -Fxq "$file"
+            echo "::warning::Review the new baseline. The first comparison runs after merge."
+            echo "No comparison ran. Review the new baseline and use Run workflow after merge." >> "$GITHUB_STEP_SUMMARY"
+            echo "bootstrap=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.baseline.outputs.bootstrap != 'true'
+        with:
+          python-version: "3.11"
+      - name: Capture a fresh selection
+        if: steps.baseline.outputs.bootstrap != 'true'
+        run: |
+          python -m pip install "contexttrace==__VERSION__"
+          python -I evals/contexttrace/capture.py --out "$RUNNER_TEMP/candidate.json"
+      - name: Compare with the reviewed baseline
+        if: steps.baseline.outputs.bootstrap != 'true'
+        uses: samarth1412/Context-Trace/.github/actions/contexttrace-rag-eval@dc6b127c72899adf7b42c9344b55d6ccf9963ec1
+        with:
+          mode: compare
+          baseline_path: evals/contexttrace/baseline.json
+          candidate_path: ${{ runner.temp }}/candidate.json
+          report_only: "true"
