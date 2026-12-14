@@ -2,959 +2,648 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
-    />
-    <title>ContextTrace · Evidence checks for RAG pipelines</title>
-    <meta
-      name="description"
-      content="Follow required evidence through reranking and compression, find what changed, and run a regression check in CI."
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src 'self' file:; base-uri 'none'; form-action 'none'" />
+    <title>ContextTrace — Find missing context in AI assistants</title>
+    <meta name="description" content="Trace the facts your AI assistant loses when an app ranks or shortens documents. See which step cut a rule, then test the fix locally or in GitHub Actions." />
+    <link rel="canonical" href="https://samarth1412.github.io/Context-Trace/" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ContextTrace" />
+    <meta property="og:url" content="https://samarth1412.github.io/Context-Trace/" />
+    <meta property="og:title" content="ContextTrace — See what your AI never got to read" />
+    <meta property="og:description" content="A returns assistant knows the 30-day limit but loses the unused-item rule. Follow the missing rule through the app and see how to verify the fix." />
+    <meta property="og:image" content="https://samarth1412.github.io/Context-Trace/assets/contexttrace-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ContextTrace follows a return policy through an AI app and flags the condition lost when the text was shortened." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M2 12 18 3l16 9-16 9Z' fill='%236248ed'/%3E%3Cpath d='m4 18 14 8 14-8m-28 7 14 8 14-8' fill='none' stroke='%236248ed' stroke-width='4'/%3E%3C/svg%3E" />
     <style>
       :root {
-        --ink: #171827;
-        --muted: #565e73;
-        --violet: #5940de;
-        --line: #e2e3ee;
-        --paper: #fafaff;
-        font:
-          16px/1.55 -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          Arial,
-          sans-serif;
+        --ink: #15162b;
+        --body: #50566f;
+        --muted: #626781;
+        --line: #e3e4ef;
+        --violet: #563adf;
+        --purple: #6748ef;
+        --wash: #f5f4ff;
+        --red: #b82a41;
+        --green: #087859;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
         color: var(--ink);
         -webkit-font-smoothing: antialiased;
+        scroll-padding-top: 24px;
       }
-      * {
-        box-sizing: border-box;
-      }
-      body,
-      h1,
-      h2,
-      h3,
-      p,
-      pre {
-        margin: 0;
-      }
-      body {
-        background: white;
-      }
-      button,
-      a {
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-        text-decoration: none;
-      }
-      button {
-        padding: 0;
-        border: 0;
-        background: none;
-      }
-      a:hover,
-      button:hover {
-        color: var(--violet);
-      }
-      :focus-visible {
-        outline: 3px solid #876fff;
-        outline-offset: 4px;
-      }
-      svg {
-        display: block;
-        flex: none;
-      }
-      .wrap {
-        width: min(1180px, 90%);
-        margin: auto;
-      }
-      .bar,
-      nav,
-      .brand,
-      .cta,
-      .badge,
-      .top,
-      .actions,
-      .metrics,
-      footer,
-      .links,
-      .tabbar,
-      .terminal header,
-      .stat {
+      * { box-sizing: border-box }
+      body, h1, h2, h3, p, figure, pre, ol, ul, blockquote { margin: 0 }
+      body { background: #fff }
+      button, a, summary { font: inherit; color: inherit; text-decoration: none; cursor: pointer }
+      button { border: none; background: none; padding: 0 }
+      [hidden] { display: none !important }
+      :focus-visible { outline: 3px solid #917dff; outline-offset: 4px }
+      svg { display: block; flex: none }
+      ::selection { background: #e1dbff; color: #221662 }
+      .wrap { width: min(1180px, 89%); margin: 0 auto }
+      .skip { position: fixed; z-index: 10; top: -90px; left: 10px; background: white; padding: 12px }
+      .skip:focus { top: 10px }
+      .brand, .cta, .bar, .links, .github, .actions, .heads, .toggle, .caption, .eyebrow, .icon-link, .copy, .statline, .fact, .check {
         display: flex;
         align-items: center;
       }
-      .bar,
-      .top,
-      .terminal header,
-      footer {
-        justify-content: space-between;
-      }
-      .bar {
-        height: 78px;
-      }
-      .brand {
-        font-size: 22px;
-        font-weight: 720;
-        letter-spacing: -0.85px;
-        gap: 9px;
-      }
-      nav {
-        gap: 34px;
-        color: var(--muted);
-        font-size: 14px;
-        font-weight: 550;
-      }
+      .brand { font-size: 21px; letter-spacing: -.052em; font-weight: 720; gap: 9px }
+      .brand svg { width: 32px; height: 32px }
+      .bar, .heads, .statline { justify-content: space-between }
+      .bar { min-height: 78px; gap: 28px; position: relative; z-index: 4 }
+      .mast { border-bottom: 1px solid #e9e8f2; background: white }
+      .links { font-size: 14px; font-weight: 530; gap: clamp(20px, 2.55vw, 40px); color: #454960 }
+      .links a:hover, .github:hover, .icon-link:hover { color: var(--violet); text-decoration: underline; text-underline-offset: 4px }
+      .actions { gap: 14px; flex-wrap: wrap }
+      .bar .actions { gap: 24px }
+      .github, .icon-link { gap: 7px; font-weight: 600; font-size: 14px; width: fit-content }
+      .icon-link { color: var(--violet) }
       .cta {
-        border-radius: 10px;
-        gap: 10px;
-        padding: 14px 21px;
-        font-weight: 600;
-        line-height: 22px;
+        width: fit-content;
         justify-content: center;
-        transition: background 0.2s;
+        gap: 11px;
+        padding: 0 21px;
+        min-height: 51px;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -.012em;
+        line-height: 1.25;
+        transition: transform .2s, box-shadow .2s, background-color .2s;
       }
+      .cta:hover { transform: translateY(-2px) }
+      .cta:active { transform: translateY(0) }
+      .dark { background: #191a30; color: #fff; font-size: 14px; min-height: 40px; border-radius: 9px; padding: 0 16px }
+      .dark:hover { background: #363450 }
       .primary {
-        background: var(--violet);
         color: white;
-        box-shadow:
-          inset 0 1px 0 #ffffff53,
-          0 5px 11px #4c31db27;
-        border: 1px solid #4f36ce;
+        border: 1px solid #4d2bda;
+        background: linear-gradient(175deg,#7052f4,#5233de);
+        box-shadow: inset 0 1px #ffffff40,0 4px 12px #4c2bd526;
       }
-      .primary:hover {
-        background: #452dbf;
-        color: white;
+      .primary:hover { box-shadow: inset 0 1px #ffffff40,0 6px 17px #4c2bd542 }
+      .secondary { border: 1px solid #dcddea; background: white; box-shadow: 0 2px 4px #22205108 }
+      .secondary:hover { border-color: #b6adf3; color: var(--violet) }
+      .menu { display: none }
+      .eyebrow { color: var(--violet); gap: 10px; font: 600 12px/1.5 var(--mono); letter-spacing: .085em; text-transform: uppercase }
+      .eyebrow::before { content: ""; width: 25px; height: 2px; background: var(--purple) }
+      h1, h2, h3 { text-wrap: balance }
+      h1 { font-size: clamp(51px, 5.05vw, 71px); font-weight: 680; letter-spacing: -.052em; line-height: 1.07; margin: 24px 0 }
+      h1 em { display: block; font-style: normal; padding-bottom: .13em; margin-bottom: -.13em; color: var(--violet); background: linear-gradient(100deg,#5032d8,#8064fb); background-clip: text; -webkit-text-fill-color: transparent }
+      h2 { font-weight: 660; font-size: clamp(34px,3.5vw,49px); line-height: 1.09; letter-spacing: -.052em }
+      h3 { font-weight: 640; font-size: 21px; line-height: 1.25; letter-spacing: -.035em }
+      p { color: var(--body); text-wrap: pretty }
+      .lead { font-size: clamp(17px,1.36vw,19px); letter-spacing: -.012em; line-height: 1.58; max-width: 46ch }
+      .hero { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(110deg,#fff 33%,#f5f3ff 100%); border-bottom: 1px solid var(--line) }
+      .hero::before, .background, .hero::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none }
+      .hero::before {
+        content: "";
+        background: radial-gradient(ellipse 48% 73% at 84% 66%,#d5caff 0%,#e7e2ffa8 54%,transparent 100%);
       }
-      .secondary {
+      .hero::after {
+        content: "";
+        background: radial-gradient(#7565ba40 .85px,transparent 1.05px) 0 0/20px 20px;
+        mask-image: linear-gradient(90deg,transparent 25%,#000 100%);
+      }
+      .split { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: clamp(40px,5.5vw,86px) }
+      .hero .split { padding-block: clamp(65px,5.95vw,94px); grid-template-columns: minmax(0,1.02fr) minmax(0,1fr); gap: clamp(36px,4.3vw,66px) }
+      .hero .actions { margin-top: 31px }
+      .hint { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; margin-top: 17px }
+      .tag { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--violet) }
+      .tag svg { width: 19px; height: 19px }
+
+
+      /* A documented rule follows its source, even when documents change rank. */
+      .trace {
+        position: relative;
         background: white;
-        box-shadow: 0 2px 4px #21164d08;
-        border: 1px solid #d8dbe6;
+        border-radius: 20px;
+        min-width: 0;
+        border: 1px solid #dad8ef;
+        box-shadow: 0 0 0 6px #ffffff80,0 22px 58px -15px #44348638,0 2px 7px #4740740d;
+        --state: var(--red);
+        --tone: #fff0f2;
+        --edge: #ffd9df;
+        --signal: #ed5269;
       }
-      .secondary:hover {
-        border-color: #afa1fa;
-      }
-      .bar .cta {
-        padding: 9px 15px;
-        font-size: 14px;
-      }
-      .hero {
+      .trace.fixed { --state: var(--green); --tone: #e7faf2; --edge: #c1efde; --signal: #0caa7a }
+      .trace .heads { padding: 16px 22px; gap: 10px; border-bottom: 1px solid var(--line) }
+      .trace h2 { display: flex; align-items: center; gap: 10px; letter-spacing: -.025em; font-size: 17px }
+      .toggle { background: #f2f2f9; padding: 4px; gap: 2px; border-radius: 10px }
+      .toggle button { font-size: 13px; font-weight: 580; color: #5b607b; border-radius: 7px; padding: 8px 13px; line-height: 1.25; transition: background-color .15s, color .15s }
+      .toggle button:hover { color: var(--violet) }
+      .toggle button[aria-pressed="true"] { background: white; color: var(--violet); box-shadow: 0 1px 4px #29226324, 0 0 0 1px #29226305 }
+      .trace-body { padding: 22px 26px 20px }
+      .caption { gap: 8px; color: #565c78; font-size: 13px; font-weight: 600; margin-bottom: 9px }
+      .caption svg { color: #746e98 }
+      .policy p { color: var(--ink); font-size: 16px; font-weight: 480; letter-spacing: -.013em; line-height: 1.65 }
+      .rule { background: #ece8ff; padding: 2px 4px; margin-left: -4px; border-radius: 4px; color: #462dba; font-weight: 560 }
+      .diagram { margin: 20px -3px; padding: 16px 10px; background: #f9f9fe; border: 1px solid #ecebf6; border-radius: 12px }
+      .diagram svg { width: 100%; overflow: visible }
+      .diagram text { fill: #555976; font-size: 14px; font-weight: 520; letter-spacing: -.15px }
+      .diagram .lane { fill: #302e4c; font-size: 15px }
+      .diagram .label { fill: var(--violet); font-weight: 600 }
+      .diagram path { fill: none; stroke-linecap: round; stroke-linejoin: round }
+      .diagram .route { stroke-width: 7 }
+      .diagram .end { stroke: var(--signal); stroke-dasharray: 8 10; stroke-width: 6 }
+      .fixed .diagram .end { stroke-dasharray: none }
+      .fixed .lost, .trace:not(.fixed) .kept { display: none }
+      .result { display: flex; align-items: start; gap: 12px; border-radius: 12px; background: var(--tone); border: 1px solid var(--edge); padding: 14px 16px }
+      .result svg { color: var(--state); margin-top: 1px }
+      .result strong { display: block; color: var(--state); font-size: 15px; letter-spacing: -.01em; line-height: 1.42 }
+      .result p { color: #4a465a; font-size: 14px; line-height: 1.5; margin-top: 3px }
+      .trace-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; padding-top: 15px }
+      .trace-note strong { color: var(--ink); font-weight: 620 }
+      .check { gap: 5px; color: var(--state); font-weight: 610 }
+      .check::before { content: ""; width: 6px; height: 6px; border-radius: 100%; background: var(--signal) }
+      .trace.changed .result { animation: reveal .32s ease-out }
+      .trace.changed .end { animation: draw .45s ease-out }
+      @keyframes reveal { from { opacity: .45; transform: translateY(4px) } }
+      @keyframes draw { from { stroke-dashoffset: 36; opacity: .2 } }
+
+      /* Walk through one decision. All three steps remain readable without JS. */
+      .band { padding-block: clamp(72px,7.2vw,110px) }
+      .section-title { max-width: 795px; margin-bottom: 44px }
+      .section-title h2, .band h2 { margin: 15px 0 20px }
+      .section-title p, .band .lead { font-size: 18px; line-height: 1.6; max-width: 65ch }
+      .walk { display: grid; grid-template-columns: .87fr 1.13fr; gap: clamp(42px,6vw,95px); align-items: stretch }
+      .steps { list-style: none; padding: 0 }
+      .steps li + li { margin-top: 6px }
+      .steps button { text-align: left; display: flex; align-items: flex-start; width: 100%; gap: 19px; border-radius: 15px; padding: 22px 19px 22px 15px; border: 1px solid transparent; transition: background-color .16s }
+      .steps button:hover { background: #faf9ff }
+      .steps button[aria-pressed="true"] { background: #f6f5ff; border-color: #e5e1fe }
+      .num { display: grid; place-items: center; width: 33px; height: 33px; flex: none; font: 600 14px var(--mono); color: var(--violet); border-radius: 10px; background: #efedff }
+      .steps button[aria-pressed="true"] .num { background: var(--violet); color: white }
+      .steps strong { font-size: 20px; letter-spacing: -.032em; font-weight: 650 }
+      .description { display: block; margin-top: 7px; font-size: 15px; line-height: 1.55; color: var(--body) }
+      .display {
+        display: grid;
+        align-items: center;
+        background: radial-gradient(ellipse at top right,#dedaff,transparent 70%),#f0f0fc;
+        padding: clamp(20px,3.4vw,54px);
+        border-radius: 20px;
+        border: 1px solid #e3e2f4;
         position: relative;
         isolation: isolate;
-        overflow: hidden;
-        border-block: 1px solid var(--line);
-        background: linear-gradient(115deg, #fff 21%, #f7f6ff 88%);
       }
-      .hero:before,
-      .hero:after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-      }
-      .hero:before {
-        background: radial-gradient(ellipse 44% 76% at 80% 58%, #cfc4ff9c, transparent);
-      }
-      .hero:after {
-        background: radial-gradient(#8f7ce866 0.85px, transparent 1px) 0 0/17px 17px;
-        mask-image: linear-gradient(90deg, transparent 32%, #000 85%, #000);
-      }
-      .split {
-        display: grid;
-        grid-template-columns: 0.91fr 1.09fr;
-        align-items: center;
-        gap: 5%;
-      }
-      .hero .split {
-        padding-block: clamp(70px, 7vw, 108px);
-      }
-      .eyebrow,
-      .mono,
-      code,
-      pre {
-        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-      }
-      .eyebrow {
-        color: #5940d6;
-        letter-spacing: 1.45px;
-        font-weight: 600;
-        font-size: 12px;
-        text-transform: uppercase;
-        display: flex;
-        align-items: center;
-        gap: 11px;
-      }
-      .eyebrow:before {
-        content: "";
-        height: 2px;
-        width: 28px;
-        background: #745af2;
-      }
-      h1 {
-        font-size: clamp(50px, 5.1vw, 71px);
-        letter-spacing: -0.05em;
-        line-height: 1.055;
-        margin: 22px 0 24px;
-        font-weight: 700;
-      }
-      h1 em {
-        color: var(--violet);
-        font-style: normal;
-      }
-      .lead {
-        font-size: clamp(17px, 1.34vw, 19px);
-        max-width: 455px;
-        line-height: 1.58;
-        letter-spacing: -0.22px;
-        color: var(--muted);
-      }
-      .actions {
-        margin: 31px 0 20px;
-        gap: 12px;
-      }
-      .hint {
-        font-size: 13px;
-        display: flex;
-        gap: 7px;
-        color: var(--muted);
-        align-items: center;
-      }
-      .panel {
-        --alert: #bf364b;
-        --soft: #fff1f2;
-        --focus: #e95b6d;
-        min-width: 0;
-        background: #fff;
-        border: 1px solid #dcdbea;
-        border-radius: 20px;
-        box-shadow:
-          0 32px 55px -25px #4327a735,
-          0 8px 22px -10px #37278326,
-          0 0 0 6px #ffffff70;
-      }
-      .panel.fixed {
-        --alert: #08785b;
-        --soft: #e7f9f1;
-        --focus: #14a579;
-      }
-      .top {
-        padding: 19px 23px;
-        border-bottom: 1px solid var(--line);
-        gap: 12px;
-      }
-      .top h2 {
-        font-size: 17px;
-        letter-spacing: -0.4px;
-      }
-      .tabbar {
-        padding: 4px;
-        border-radius: 9px;
-        background: #f0f1f7;
-        gap: 2px;
-      }
-      .tabbar button {
-        padding: 6px 13px;
-        border-radius: 6px;
-        font-size: 13px;
-        line-height: 1.35;
-        font-weight: 550;
-        color: var(--muted);
-      }
-      .tabbar button[aria-pressed="true"] {
-        background: #fff;
-        color: var(--violet);
-        box-shadow: 0 1px 4px #1e214828;
-      }
-      .metrics {
-        padding: 22px 26px 10px;
-        gap: 26px;
-      }
-      .metric {
-        display: grid;
-        gap: 2px;
-        color: var(--muted);
-        font-size: 13px;
-      }
-      .metric b {
-        font-size: 26px;
-        line-height: 1.25;
-        letter-spacing: -1px;
-        color: var(--ink);
-        font-variant-numeric: tabular-nums;
-      }
-      .metric + .metric {
-        border-left: 1px solid var(--line);
-        padding-left: 26px;
-      }
-      .badge {
-        margin-left: auto;
-        border-radius: 8px;
-        padding: 6px 11px;
-        gap: 7px;
-        color: var(--alert);
-        background: var(--soft);
-        font-size: 13px;
-        font-weight: 600;
-      }
-      .badge:before {
-        content: "";
-        background: currentColor;
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-      }
-      .flow {
-        width: 100%;
-        padding: 6px 18px 10px;
-      }
-      .flow text {
-        fill: #515973;
-        font-size: 14px;
-        font-weight: 500;
-      }
-      .flow .axis {
-        font-size: 13px;
-        font-weight: 600;
-        fill: #545b71;
-      }
-      .rail {
-        stroke: #d7d7e9;
-        stroke-dasharray: 3 4;
-      }
-      .track {
-        fill: none;
-        stroke: #9988fc;
-        stroke-width: 11;
-        stroke-linecap: round;
-        opacity: 0.55;
-      }
-      .track.dim {
-        stroke: #a9b3d5;
-      }
-      .focus {
-        stroke: #6648ef;
-        opacity: 1;
-      }
-      .lost {
-        stroke: var(--focus);
-        stroke-dasharray: 8 14;
-        stroke-width: 8;
-        opacity: 1;
-      }
-      .fixed .lost {
-        stroke-dasharray: none;
-        stroke-width: 11;
-      }
-      .node {
-        fill: white;
-        stroke: #9f90ea;
-        stroke-width: 3;
-      }
-      .endpoint {
-        fill: var(--focus);
-      }
-      .diff {
-        margin: 0 23px 23px;
-        border-radius: 10px;
-        background: var(--soft);
-        color: var(--alert);
-        display: flex;
-        align-items: center;
-        gap: 13px;
-        padding: 15px 18px;
-        font-size: 15px;
-      }
-      .diff strong {
-        font-size: 13px;
-        display: block;
-        margin-bottom: 2px;
-      }
-      .diff span {
-        color: var(--ink);
-      }
-      .panel:not(.fixed) .diff span {
-        text-decoration: line-through var(--focus) 1.5px;
-      }
-      .fixed .brokenOnly,
-      .panel:not(.fixed) .fixedOnly {
-        display: none;
-      }
-      .band {
-        padding: 82px 0;
-      }
-      h2 {
-        font-size: clamp(34px, 3.2vw, 47px);
-        line-height: 1.12;
-        letter-spacing: -0.04em;
-      }
-      .band h2 {
-        margin: 17px 0;
-      }
-      .band p {
-        max-width: 475px;
-        color: var(--muted);
-        font-size: 17px;
-      }
-      .terminal {
-        min-width: 0;
-        background: #191a2b;
-        color: #f3f3ff;
-        border-radius: 17px;
-        box-shadow: 0 13px 30px -16px #1b1c3c55;
-      }
-      .terminal header {
-        border-bottom: 1px solid #39394b;
-        padding: 15px 23px;
-      }
-      .terminal .tabbar {
-        background: #2b2c40;
-      }
-      .terminal .tabbar button {
-        color: #c7c8dc;
-      }
-      .terminal button[aria-pressed="true"] {
-        color: white;
-        background: #4a4a64;
-      }
-      .terminal header > button {
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        font-size: 13px;
-        color: #e1ddff;
-      }
-      pre {
-        padding: 25px;
-        overflow: auto;
-        font-size: clamp(12px, 1.04vw, 14px);
-        line-height: 1.8;
-      }
-      .terminal small {
-        display: block;
-        font-size: 13px;
-        line-height: 1.5;
-        color: #bec2d7;
-        border-top: 1px solid #39394b;
-        padding: 16px 25px;
-      }
-      .mono {
-        font-size: 13px;
-      }
-      .out {
-        padding: 0 25px 24px;
-        line-height: 1.9;
-        color: #dbdced;
-      }
-      .out i {
-        color: #ffa4a8;
-        font-style: normal;
-      }
-      .out i:last-of-type {
-        color: #78e2c0;
-      }
-      .study {
-        background: var(--paper);
-        border-block: 1px solid var(--line);
-      }
-      .study .split {
-        align-items: start;
-      }
-      .results {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-      .stat {
-        gap: 18px;
-        padding-bottom: 14px;
-        border-bottom: 1px solid #dcdfea;
-      }
-      .stat b {
-        font-size: 33px;
-        line-height: 1.2;
-        letter-spacing: -1.5px;
-        color: var(--violet);
-        font-variant-numeric: tabular-nums;
-      }
-      .stat span {
-        font-weight: 550;
-      }
-      .results p {
-        font-size: 15px;
-        max-width: none;
-      }
-      .study a,
-      .textlink {
-        display: inline-flex;
-        color: var(--violet);
-        font-weight: 600;
-        font-size: 15px;
-        margin-top: 21px;
-        align-items: center;
-        gap: 8px;
-      }
-      .study a:hover,
-      .textlink:hover {
-        text-decoration: underline;
-      }
-      details {
-        font-size: 15px;
-        color: var(--muted);
-      }
-      summary {
-        cursor: pointer;
-        font-weight: 600;
-        color: var(--ink);
-      }
-      details p {
-        padding-top: 12px;
-      }
-      footer {
-        padding: 32px 0;
-        gap: 14px;
-        flex-wrap: wrap;
-      }
-      footer .brand {
-        font-size: 17px;
-      }
-      footer small,
-      .links {
-        color: var(--muted);
-        font-size: 13px;
-      }
-      .links {
-        gap: 18px;
-      }
-      @media (max-width: 1080px) {
-        .wrap {
-          width: 92%;
-        }
-        .split {
-          gap: 3%;
-        }
-        .metrics {
-          gap: 15px;
-          padding-inline: 20px;
-        }
-        .metric + .metric {
-          padding-left: 15px;
-        }
-        .top {
-          padding: 16px 19px;
-        }
-        .diff {
-          margin: 0 18px 18px;
-        }
-        .cta {
-          padding: 13px 16px;
-        }
-      }
-      @media (max-width: 910px) {
-        .wrap {
-          width: min(650px, 90%);
-        }
-        .split {
-          grid-template-columns: 1fr;
-          gap: 38px;
-        }
-        nav {
-          display: none;
-        }
-        .hero .split,
-        .band {
-          padding-block: 56px;
-        }
-        .hero:after {
-          mask-image: linear-gradient(transparent 33%, black);
-        }
-        .hero:before {
-          background: radial-gradient(ellipse 80% 47% at 63% 80%, #cfc4ff9c, transparent);
-        }
-        h1 {
-          font-size: clamp(44px, 8.5vw, 64px);
-          margin: 16px 0 20px;
-        }
-        h1 br:first-of-type {
-          display: none;
-        }
-        h1 em {
-          white-space: nowrap;
-        }
-        .lead,
-        .band p {
-          max-width: 580px;
-        }
-        .actions {
-          margin: 25px 0 15px;
-        }
-      }
-      @media (max-width: 560px) {
-        .bar {
-          height: 64px;
-        }
-        .brand {
-          font-size: 19px;
-          gap: 6px;
-        }
-        .brand svg {
-          width: 27px;
-        }
-        .bar .cta {
-          font-size: 13px;
-          padding: 7px 11px;
-          gap: 6px;
-        }
-        .bar .cta svg {
-          width: 14px;
-        }
-        .hero .split {
-          padding-block: 40px 46px;
-          gap: 34px;
-        }
-        .eyebrow {
-          font-size: 10.5px;
-        }
-        h1 {
-          font-size: clamp(37px, 10.9vw, 54px);
-        }
-        h1 br:first-of-type {
-          display: block;
-        }
-        .lead,
-        .band p {
-          font-size: 16px;
-        }
-        .actions {
-          gap: 9px;
-        }
-        .actions .cta {
-          font-size: 14px;
-          padding: 12px 15px;
-          gap: 8px;
-        }
-        .top {
-          padding: 13px;
-          gap: 6px;
-        }
-        .top h2 {
-          font-size: 15px;
-        }
-        .tabbar button {
-          padding: 5px 8px;
-          font-size: 12px;
-        }
-        .metrics {
-          gap: 11px;
-          padding: 15px 14px 8px;
-        }
-        .metric {
-          font-size: 11px;
-        }
-        .metric b {
-          font-size: 21px;
-        }
-        .metric + .metric {
-          padding-left: 11px;
-        }
-        .badge {
-          font-size: 11px;
-          padding: 5px 7px;
-          gap: 5px;
-        }
-        .flow {
-          padding: 5px 8px 12px;
-        }
-        .flow text,
-        .flow .axis {
-          font-size: 18px;
-        }
-        .diff {
-          padding: 11px 12px;
-          gap: 9px;
-          font-size: 13px;
-          margin: 0 12px 12px;
-        }
-        .diff strong {
-          font-size: 12px;
-        }
-        .diff svg {
-          width: 18px;
-        }
-        .hint {
-          font-size: 12px;
-        }
-        .band {
-          padding-block: 45px;
-        }
-        .band .split {
-          gap: 25px;
-        }
-        .terminal header {
-          padding: 12px 14px;
-        }
-        pre {
-          padding: 17px 14px;
-        }
-        .out {
-          padding: 0 14px 15px;
-          font-size: 12px;
-        }
-        .terminal small {
-          padding: 14px;
-        }
-        .links {
-          width: 100%;
-        }
-        footer {
-          gap: 9px;
-        }
-      }
-      @media (max-width: 365px) {
-        .cta svg,
-        .badge:before,
-        .diff svg {
-          display: none;
-        }
-        .actions .cta {
-          font-size: 13px;
-          padding: 11px;
-        }
-        .brand {
-          font-size: 17px;
-        }
-        .metric {
-          font-size: 10px;
-        }
-        .metrics {
-          gap: 7px;
-        }
-        .metric + .metric {
-          padding-left: 7px;
-        }
-        .top h2 {
-          font-size: 14px;
-        }
-        .tabbar button {
-          padding-inline: 6px;
-        }
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        html {
-          scroll-behavior: smooth;
-        }
-        .panel:not(.fixed) .lost {
-          animation: flow 1.4s linear 2;
-        }
-        @keyframes flow {
-          to {
-            stroke-dashoffset: -44;
-          }
-        }
+      .display::before { position: absolute; content: ""; inset: 0; z-index: -1; background: radial-gradient(#9286c740 .95px,transparent 1px) 0 0/16px 16px }
+      .sheet { border-radius: 14px; border: 1px solid #dcdced; box-shadow: 0 14px 32px -10px #44378022; padding: 25px; background: white; animation: reveal .26s ease }
+      .sheet .caption { color: var(--violet); margin-bottom: 16px; font-weight: 620 }
+      .sheet .caption svg { color: inherit }
+      .sheet h3 { font-size: 17px; margin-bottom: 9px; letter-spacing: -.018em }
+      .sheet blockquote { font-size: 20px; line-height: 1.4; letter-spacing: -.022em; font-weight: 540; padding-bottom: 20px }
+      .fact { padding: 13px 0; gap: 6px; border-top: 1px solid var(--line); color: #464d67; font-size: 14px }
+      .fact strong { margin-left: auto; text-align: right; font-weight: 630 }
+      .sheet p { margin-top: 10px; font-size: 14px }
+      .good { color: var(--green) }
+      .bad { color: var(--red) }
+      .keep { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; padding: 13px 0; font-size: 14px; border-top: 1px solid var(--line) }
+      .keep span { color: var(--muted); font: 600 12px/1.8 var(--mono) }
+      .keep b { font-weight: 550 }
+      .keep mark { background: #e7e2ff; color: #4426bb; border-radius: 3px; padding: 2px }
+      code { font-family: var(--mono); font-size: .91em }
+      .setup { background: #131425; color: white; position: relative; overflow: hidden }
+      .setup::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 89% 60%,#4c3a9a50,transparent 64%) }
+      .setup .split { position: relative; grid-template-columns: minmax(0,.83fr) minmax(0,1.17fr) }
+      .setup .eyebrow, .setup a { color: #bbaeff }
+      .setup .eyebrow::before { background: #ac9cff }
+      .setup .lead { color: #c9c9dd; font-size: 17px }
+      .setup .actions { gap: 18px; margin-top: 24px }
+      .setup a:hover { color: white }
+      .terminal { background: #1d1e33; border-radius: 16px; border: 1px solid #434362; min-width: 0; overflow: hidden; box-shadow: 0 16px 46px #0b062640 }
+      .terminal .heads { padding: 12px 17px; gap: 10px; border-bottom: 1px solid #3b3c55 }
+      .terminal .toggle { background: none; padding: 0; gap: 4px }
+      .terminal .toggle button, .copy { color: #c3c4db; font-weight: 530 }
+      .terminal .toggle button[aria-pressed="true"] { background: #3a3a58; color: #fff; box-shadow: none }
+      .terminal button:hover { color: white }
+      .copy { gap: 7px; font-size: 13px; padding: 7px; border-radius: 6px }
+      pre { overflow-x: auto; padding: 24px; color: #f2f1ff; font: 15px/1.95 var(--mono); tab-size: 4 }
+      pre:focus-visible { outline-offset: -4px }
+      .terminal small { font-size: 13px; line-height: 1.5; padding: 16px 24px; display: block; background: #23243c; color: #c7c7dd }
+      .terminal small a { color: #d9d2ff; text-decoration: underline; text-underline-offset: 3px }
+      .out { font: 13px/1.85 var(--mono); border-top: 1px solid #383951; margin: 0 24px; padding: 19px 0; color: #cccce1 }
+      .out b { font-weight: 600; display: inline-block; min-width: 6ch }
+      .out .good { color: #71edbf }
+      .out .bad { color: #ff9bad }
+      .out .warn { color: #f1d696 }
+      #snippet pre { font-size: 13px; line-height: 1.6 }
+
+      .study { grid-template-columns: minmax(0,.95fr) minmax(0,1fr) }
+      .study .icon-link, .questions .icon-link { margin-top: 24px }
+      .statline { gap: 14px; flex-wrap: wrap }
+      .statline span { font-size: 13px; color: var(--muted) }
+      .meter { height: 11px; margin: 21px 0 26px; border-radius: 5px; background: linear-gradient(to right,var(--purple) 66.3%,white 66.3% 67%,#b2a2ff 67%) }
+      .count { display: flex; gap: 20px; margin-bottom: 21px }
+      .count b { font-size: 34px; line-height: 1.1; letter-spacing: -.05em; font-weight: 650; color: var(--violet); min-width: 2ch }
+      .count p { font-size: 15px; margin-top: 2px }
+      .count strong { font-weight: 620; font-size: 17px; letter-spacing: -.02em }
+      details { border-top: 1px solid var(--line) }
+      summary { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-block: 18px; font-size: 17px; font-weight: 570; line-height: 1.32; letter-spacing: -.02em; list-style: none }
+      summary::-webkit-details-marker { display: none }
+      summary:hover, details a, .study summary { color: var(--violet) }
+      .study summary { font-size: 15px }
+      summary::after { content: "+"; font-size: 22px; line-height: 1; font-weight: 400; color: var(--violet) }
+      details[open] summary::after { content: "−" }
+      details p { margin-bottom: 18px; font-size: 15px }
+      .questions { padding-block: clamp(55px,5.5vw,88px); border-top: 1px solid var(--line) }
+      .questions .split { align-items: start; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr) }
+      .questions h2, .outro h2 { font-size: clamp(30px,3vw,41px) }
+      .questions details:first-of-type { border-top: none }
+      .questions details:first-of-type summary { padding-top: 6px }
+      .outro { padding-block: clamp(42px,5vw,80px); background: var(--wash); border-block: 1px solid var(--line) }
+      .outro p { margin-top: 13px }
+      .outro .cta { flex: none }
+      footer .heads, .outro .heads { gap: 25px }
+      footer .heads { padding-block: 32px; flex-wrap: wrap }
+      footer .links { gap: 22px }
+      footer small { color: var(--muted); font-size: 13px }
+      footer small a:hover, dialog a:hover { text-decoration: underline }
+      dialog { border: 1px solid #565878; color: white; background: #191a2b; width: min(94vw,1060px); padding: 0; border-radius: 18px }
+      dialog::backdrop { background: #0e0d22b5; backdrop-filter: blur(6px) }
+      dialog .heads { padding: 13px 20px; gap: 12px; font-size: 14px }
+      dialog button { background: #33354b; padding: 9px; border-radius: 50% }
+      dialog h2 { font-size: 17px; letter-spacing: -.02em }
+      dialog video { display: block; width: 100%; aspect-ratio: 16/9; max-height: 70vh; background: #111123 }
+      body:has(dialog[open]) { overflow: hidden }
+
+      @media (max-width: 1100px) {
+        .wrap { width: 91% }
+        .bar .actions { gap: 17px }
+        .trace .heads { padding: 14px 18px }
+        .trace-body { padding: 18px 21px 16px }
+        .diagram { margin-block: 16px }
+        .diagram text { font-size: 16px }
+        .walk { gap: 32px }
+        .setup .split { gap: 36px }
+        .cta { padding-inline: 16px }
+        .display { padding: 26px }
+        .sheet { padding: 20px }
+      }
+      @media (max-width: 950px) {
+        .bar { min-height: 68px; gap: 12px }
+        .bar .links { display: none; position: absolute; top: 100%; inset-inline: -5%; padding: 10px 5% 20px; background: #fff; box-shadow: 0 16px 28px #19143518; border-top: 1px solid var(--line) }
+        .bar .links.open { display: grid; gap: 0 }
+        .bar .links a { padding: 13px 5px; font-size: 16px }
+        .menu { display: grid; place-items: center; height: 42px; width: 42px; border-radius: 9px; margin-right: -9px }
+        .menu:hover { background: var(--wash) }
+        .hero .split { grid-template-columns: minmax(0,.93fr) minmax(0,1.07fr); gap: 28px }
+        h1 { font-size: 4.88vw; margin: 20px 0 }
+        .hero .lead { font-size: 16px }
+        .hero .actions { gap: 9px }
+        .hero .cta { min-height: 46px; padding-inline: 13px; font-size: 14px; gap: 7px }
+        .trace h2 { font-size: 15px; gap: 6px }
+        .trace .heads { padding: 12px 14px }
+        .trace .toggle button { padding: 8px 9px; font-size: 12px }
+        .trace-body { padding: 15px 16px }
+        .trace-note { font-size: 11px }
+        .result { padding: 12px; gap: 9px }
+        .result strong { font-size: 14px }
+        .result p { font-size: 13px }
+        .policy p { font-size: 15px }
+        .diagram text, .diagram .lane { font-size: 17px }
+        .steps button { gap: 12px; padding: 15px 12px }
+        .steps strong { font-size: 18px }
+        .description { font-size: 14px }
+        .display { padding: 17px }
+        .sheet blockquote { font-size: 18px }
+        .sheet .fact { font-size: 13px }
+        .questions .split { grid-template-columns: minmax(0,.65fr) minmax(0,1.35fr) }
+        .setup .split { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); gap: 28px }
+        .terminal .toggle button { padding: 8px; font-size: 12px }
+        pre { font-size: 14px; padding: 20px }
+        .terminal .heads { padding: 10px 12px; gap: 4px }
+        footer .heads { justify-content: flex-start; flex-wrap: wrap; gap: 17px 40px }
+      }
+      @media (max-width: 780px) {
+        .wrap { width: min(89%,585px) }
+        .bar.wrap { width: 91% }
+        .bar .links { inset-inline: -5% }
+        .hero .split, .split, .walk, .setup .split, .questions .split { grid-template-columns: minmax(0,1fr); gap: 32px }
+        .hero .split { padding-block: 50px; gap: 38px }
+        .hero { background: linear-gradient(#fff 25%,#f0ecff) }
+        .hero::before { background: radial-gradient(ellipse 100% 45% at 75% 78%,#dbd0ff,transparent) }
+        .hero::after { mask-image: linear-gradient(transparent 21%,black 83%) }
+        .background { top: 29%; height: 75%; width: 160%; left: -55% }
+        h1 { font-size: clamp(35px,10vw,58px); margin: 18px 0 }
+        .hero .lead, .band .lead, .section-title p { font-size: 17px }
+        .hero .actions { margin-top: 23px; gap: 11px }
+        .hero .cta { padding: 0 17px }
+        .hint { margin-top: 14px }
+        .trace-body { padding: 19px 21px }
+        .trace h2 { font-size: 17px }
+        .trace .heads { padding: 13px 18px }
+        .trace-note { font-size: 12px }
+        .trace .toggle button { padding-inline: 12px }
+        .result strong { font-size: 15px }
+        .result p { font-size: 14px }
+        .diagram .lane, .diagram text { font-size: 15px }
+        .section-title { margin-bottom: 27px }
+        .band { padding-block: 63px }
+        .walk { gap: 18px }
+        .display { padding: 24px }
+        .steps button { padding: 17px 14px }
+        .steps li + li { margin-top: 1px }
+        .steps strong { font-size: 19px }
+        .description { font-size: 15px }
+        .sheet .fact { font-size: 14px }
+        .terminal .toggle button { font-size: 13px; padding-inline: 12px }
+        .questions .icon-link { margin-top: 14px }
+        .outro .heads, footer .heads { flex-direction: column; align-items: start }
+        footer .links { flex-wrap: wrap; gap: 12px 24px }
+      }
+      @media (max-width: 520px) {
+        .brand { font-size: 19px; gap: 6px }
+        .brand svg { width: 27px }
+        .bar { min-height: 62px }
+        .bar .actions { gap: 7px }
+        .bar .cta { min-height: 36px; font-size: 13px; padding-inline: 12px; gap: 6px }
+        .github { display: none }
+        .hero .split { padding-block: 36px 43px; gap: 30px }
+        .hero .lead { font-size: 16px; line-height: 1.51 }
+        .tag, .hint { font-size: 12px }
+        .hero .cta { padding-inline: 13px }
+        .trace { border-radius: 15px; box-shadow: 0 0 0 4px #ffffff80,0 12px 30px #4434861a }
+        .trace .heads { padding: 10px 13px }
+        .trace h2 { font-size: 14px }
+        .trace h2 svg { width: 17px }
+        .trace-body { padding: 14px }
+        .toggle { padding: 3px }
+        .trace .toggle button { font-size: 12px; padding: 9px 8px }
+        .caption { font-size: 12px; margin-bottom: 5px }
+        .policy p { font-size: 14px }
+        .diagram { padding: 11px 5px; margin-block: 13px }
+        .diagram text, .diagram .lane { font-size: 17px }
+        .result { gap: 7px; padding: 11px 10px }
+        .result svg { width: 16px; height: 16px }
+        .result strong { font-size: 14px }
+        .result p { font-size: 13px }
+        .trace-note { font-size: 11px; padding-top: 12px }
+        .eyebrow { font-size: 11px }
+        .band { padding-block: 51px }
+        h2 { font-size: 31px }
+        .lead, .band .lead, .setup .lead, .section-title p { font-size: 16px }
+        .steps button { padding-inline: 10px; gap: 11px }
+        .steps strong { font-size: 17px }
+        .description { font-size: 14px }
+        .num { height: 27px; width: 27px; font-size: 12px; border-radius: 7px }
+        .display { padding: 13px; border-radius: 16px }
+        .sheet { padding: 16px }
+        .sheet .fact { font-size: 13px }
+        .terminal .heads { padding: 8px }
+        #commands pre, #workflow pre { white-space: pre-wrap; overflow-wrap: anywhere }
+        .terminal .toggle button { padding: 10px 7px; font-size: 12px }
+        .copy { font-size: 12px; gap: 4px; padding: 8px 4px }
+        pre { padding: 17px 13px; font-size: 12.5px }
+        .terminal small { padding: 13px 15px }
+        .out { margin-inline: 14px; font-size: 12px }
+        .setup .actions { gap: 13px }
+        .setup .icon-link { font-size: 13px; gap: 4px }
+        .count { gap: 12px }
+        .count b { font-size: 30px }
+        .count strong, summary { font-size: 16px }
+        .statline h3 { font-size: 18px }
+      }
+      @media (max-width: 375px) {
+        .hero .cta { padding-inline: 10px; font-size: 13px }
+        .trace h2 svg, .copy svg, .dark svg { display: none }
+        .trace .toggle button { padding-inline: 6px }
+        .trace .heads { padding-inline: 10px; gap: 4px }
+        .trace-body { padding: 12px 10px }
+        .trace-note { font-size: 11px; gap: 4px }
+        .trace h2 { font-size: 13px }
+        .hint { font-size: 11px }
+        .terminal .toggle button { padding-inline: 5px }
+        .terminal .toggle { gap: 0 }
+        .copy { font-size: 11px }
+      }
+      @media (prefers-reduced-motion: no-preference) { :root { scroll-behavior: smooth } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
+      @media (forced-colors: active) {
+        h1 em { -webkit-text-fill-color: currentColor }
+        button[aria-pressed="true"] { outline: 2px solid Highlight }
       }
     </style>
   </head>
   <body id="top">
-    <header class="bar wrap">
-      <a class="brand" href="#top"
-        ><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed" />
-          <path d="m4 18 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round" />
-          <path d="m4 25 14 8 14-8" stroke="#9484fc" stroke-width="4" stroke-linejoin="round" /></svg
-        >ContextTrace</a
-      >
-      <nav aria-label="Page sections">
-        <a href="#trace">Evidence flow</a><a href="#quickstart">Quickstart</a
-        ><a href="#validation">Validation</a>
-      </nav>
-      <a class="cta secondary" href="demo/START-HERE.html"
-        >Reviewer trial
-        <svg height="17" width="17" viewBox="0 0 20 20" aria-hidden="true">
-          <path
-            d="M5 15 15 5M5 5h10v10"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          /></svg
-      ></a>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast">
+      <div class="bar wrap">
+        <a class="brand" href="#top" aria-label="ContextTrace home">
+          <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed"/>
+            <path d="m4 18 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round"/>
+            <path d="m4 25 14 8 14-8" stroke="#9484fc" stroke-width="4" stroke-linejoin="round"/>
+          </svg>
+          ContextTrace
+        </a>
+        <nav class="links" id="nav" aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#quickstart">Quickstart</a>
+          <a href="#validation">Benchmarks</a>
+          <a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/quickstart.md">Docs ↗</a>
+        </nav>
+        <div class="actions">
+          <a class="github" href="https://github.com/samarth1412/Context-Trace"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 22v-4.5c0-1 .1-1.7.8-2.3-3.9-.5-6.3-2.3-6.3-6.1 0-1.6.5-2.6 1.4-3.6-.3-.9-.4-2.3.1-3.5 1.3-.1 2.9.6 4.1 1.5a13 13 0 0 1 5.8 0C16.1 2.6 17.7 1.9 19 2c.5 1.2.4 2.6.1 3.5.9 1 1.4 2 1.4 3.6 0 3.8-2.4 5.6-6.3 6.1.7.6.8 1.3.8 2.3V22M9 19c-5 1.5-5-2.5-7-2.5"/></svg>GitHub</a>
+          <a class="cta dark" href="#quickstart">Get started <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+          <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        </div>
+      </div>
     </header>
-    <main>
-      <section class="hero">
+    <main id="main">
+      <section class="hero" aria-labelledby="headline">
+        <svg class="background" viewBox="0 0 1440 700" fill="none" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="tint" x1="0" x2="1">
+              <stop stop-color="#9782ff" stop-opacity="0"/>
+              <stop offset=".35" stop-color="#907af9" stop-opacity=".38"/>
+              <stop offset=".8" stop-color="#a08cfa" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#9067fe" stop-opacity=".6"/>
+            </linearGradient>
+            <g id="waves" stroke="url(#tint)" stroke-width="1.2">
+              <path d="M312 728C760 714 702 385 1020 364S1370 420 1560 118"/>
+              <path d="M312 728C760 714 708 377 1020 364S1370 427 1560 118"/>
+              <path d="M312 728C760 714 714 369 1020 364S1370 434 1560 118"/>
+              <path d="M312 728C760 714 720 361 1020 364S1370 441 1560 118"/>
+            </g>
+          </defs>
+          <use href="#waves" y="-48"/><use href="#waves" y="-32"/><use href="#waves" y="-16"/>
+          <use href="#waves"/><use href="#waves" y="16"/><use href="#waves" y="32"/>
+        </svg>
         <div class="wrap split">
-          <div>
-            <div class="eyebrow">RAG regression testing</div>
-            <h1>Catch what your <br />RAG pipeline <br /><em>leaves out.</em></h1>
-            <p class="lead">
-              An answer can score 100% while a required clause disappears. Trace it through reranking and
-              compression, then catch the regression in CI.
-            </p>
+          <div class="intro">
+            <div class="tag"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 6.5-5 5.5 5 5.5M17.5 6.5l5 5.5-5 5.5M14.5 3l-5 18"/></svg> Open-source developer tool</div>
+            <h1 id="headline">See what your AI <em>never got to read.</em></h1>
+            <p class="lead">ContextTrace compares the documents your app finds with the text it sends to the AI. See which step cut an important rule, then test your fix before you ship.</p>
             <div class="actions">
-              <a href="demo/index.html" class="cta primary" id="open"
-                >Open live demo
-                <svg
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linejoin="round"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 12h16m-6-6 6 6-6 6" /></svg
-              ></a>
-              <a href="assets/demos/atlas-walkthrough.mp4" class="cta secondary" id="watch"
-                ><svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  fill="none"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 4 13 8-13 8Z" /></svg
-                >Watch 30s</a
-              >
+              <a class="cta primary" href="demo/index.html" id="open">Explore live demo <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+              <a class="cta secondary" href="assets/demos/atlas-walkthrough.mp4" id="watch"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z" fill="currentColor" stroke-width="1.2"/></svg>Watch 30s</a>
             </div>
-            <p class="hint">
-              <svg
-                height="15"
-                width="15"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <rect x="4" y="10" width="16" height="12" rx="3" />
-                <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3" /></svg
-              >Runs offline · No account or API key required
-            </p>
+            <p class="hint"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3"/></svg> Runs locally · No account or API key needed</p>
           </div>
-          <section class="panel" id="trace" aria-label="Synthetic Atlas returns example">
-            <div class="top">
-              <h2>Evidence flow</h2>
-              <div class="tabbar" aria-label="Compare runs" role="group">
-                <button id="before" aria-pressed="true">Regression</button
-                ><button id="after" aria-pressed="false">Repair</button>
+
+          <section class="trace" id="trace" aria-label="Interactive example of a returns assistant">
+            <div class="heads">
+              <h2><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--violet)"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg>Returns assistant</h2>
+              <div class="toggle" role="group" aria-label="Compare example runs">
+                <button id="before" aria-pressed="true">Before fix</button>
+                <button id="after" aria-pressed="false">After fix</button>
               </div>
             </div>
-            <div class="metrics" aria-live="polite">
-              <div class="metric">Answer support<b>100%</b></div>
-              <div class="metric">Evidence kept<b id="retention">3 / 4</b></div>
-              <div class="badge" id="verdict">Blocked</div>
-            </div>
-            <svg
-              class="flow"
-              viewBox="0 0 560 214"
-              role="img"
-              aria-label="Four requirements survive reranking. Follow the highlighted eligibility clause through compression."
-            >
-              <g text-anchor="middle">
-                <text class="axis" x="156" y="25">Source</text>
-                <text class="axis" x="334" y="25">Rerank</text>
-                <text class="axis" x="495" y="25">Compression</text>
-              </g>
-              <path class="rail" d="M156 39v163M334 39v163M495 39v163" />
-              <text x="10" y="66">Eligibility</text>
-              <text x="10" y="103" style="fill: #5940de; font-weight: 650">Condition</text>
-              <text x="10" y="154">Return policy</text>
-              <text x="10" y="191">Time limit</text>
-              <path class="track dim" d="M156 149C243 149 248 61 334 61H495" />
-              <path class="track" d="M156 186C243 186 248 98 334 98H495" />
-              <path class="track dim" d="M156 61C243 61 248 149 334 149H495" />
-              <path d="M156 98C243 98 248 186 334 186" stroke="white" stroke-width="17" fill="none" />
-              <path class="track focus" d="M156 98C243 98 248 186 334 186" />
-              <path class="track lost" d="M334 186H495" />
-              <g class="node">
-                <circle cx="156" cy="61" r="6" />
-                <circle cx="156" cy="149" r="6" />
-                <circle cx="156" cy="186" r="6" />
-                <circle cx="334" cy="61" r="6" />
-                <circle cx="334" cy="98" r="6" />
-                <circle cx="334" cy="149" r="6" />
-                <circle cx="495" cy="61" r="6" />
-                <circle cx="495" cy="98" r="6" />
-                <circle cx="495" cy="149" r="6" />
-                <circle cx="156" cy="98" r="8" stroke="#6648ef" stroke-width="5" />
-                <circle cx="334" cy="186" r="8" stroke="#6648ef" stroke-width="5" />
-              </g>
-              <circle class="endpoint" cx="495" cy="186" r="14" />
-              <g stroke="white" fill="none" stroke-linecap="round" stroke-width="2.8">
-                <path class="brokenOnly" d="m490 181 10 10m0-10-10 10" />
-                <path class="fixedOnly" d="m489 186 4 4 8-9" />
-              </g>
-            </svg>
-            <div class="diff" aria-live="polite">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="3" height="18" width="18" rx="5" />
-                <path d="M8 12h8" />
-                <path class="fixedOnly" d="M12 8v8" />
-              </svg>
-              <div>
-                <strong id="explain">Dropped during compression</strong><span>The item must be unused.</span>
+            <div class="trace-body">
+              <div class="policy">
+                <div class="caption"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M8 12h8m-8 5h6"/></svg> Original policy</div>
+                <p>Atlas accepts returns within 30 days.<br><span class="rule">The item must be unused.</span></p>
+              </div>
+              <div class="diagram">
+                <svg viewBox="0 0 466 120" role="img" aria-labelledby="diagram-title">
+                  <title id="diagram-title">The app found both rules and ranked them. It dropped the unused-item rule when it shortened the text.</title>
+                  <g text-anchor="middle">
+                    <text x="144" y="17">Found</text>
+                    <text x="282" y="17">Ranked</text>
+                    <text x="418" y="17">Shortened</text>
+                  </g>
+                  <path stroke="#dadbe8" stroke-dasharray="2 5" d="M144 29V115M282 29V115M418 29V115"/>
+                  <text class="lane" x="5" y="58">30-day limit</text>
+                  <text class="lane label" x="5" y="105">Item condition</text>
+                  <path class="route" stroke="#c7c1ed" d="M144 53H418"/>
+                  <path class="route" stroke="#7051ed" d="M144 100H282"/>
+                  <path class="end" d="M282 100H415"/>
+                  <g fill="white" stroke-width="3.5">
+                    <g stroke="#aa9de6"><circle cx="144" cy="53" r="5.5"/><circle cx="282" cy="53" r="5.5"/></g>
+                    <g stroke="#6748ef"><circle cx="144" cy="100" r="6"/><circle cx="282" cy="100" r="6"/></g>
+                  </g>
+                  <circle cx="418" cy="53" r="11.5" fill="#7664cf"/>
+                  <circle cx="418" cy="100" r="11.5" fill="var(--signal)"/>
+                  <g stroke="white" stroke-width="2.5">
+                    <path d="m413 53 3 3 6-7"/>
+                    <path class="lost" d="m414 96 8 8m0-8-8 8"/>
+                    <path class="kept" d="m413 100 3 3 6-7"/>
+                  </g>
+                </svg>
+              </div>
+              <div aria-live="polite" aria-atomic="true">
+                <div class="result">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lost"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.7m0 3v.2" stroke-width="2.4"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="kept"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5.5-6"/></svg>
+                  <div>
+                    <strong id="explain">The unused-item rule is missing</strong>
+                    <p id="impact">When the app shortened the policy, it kept the 30-day limit but dropped the condition.</p>
+                  </div>
+                </div>
+                <div class="trace-note">
+                  <span><strong id="retention">1 of 2</strong> rules kept</span>
+                  <span class="check">Strict check · <span id="verdict">Blocked</span></span>
+                </div>
               </div>
             </div>
           </section>
         </div>
       </section>
-      <section class="band" id="quickstart">
-        <div class="split wrap">
+
+      <section class="wrap band" id="how" aria-labelledby="how-title">
+        <div class="section-title">
+          <div class="eyebrow">How it works</div>
+          <h2 id="how-title">The answer can be right.<br>The context can still be incomplete.</h2>
+          <p>“30 days” is a correct answer to a question about the return window. But what if the next customer asks about a used item? ContextTrace checks whether the assistant still has the information it needs.</p>
+        </div>
+        <div class="walk">
+          <ol class="steps" aria-label="How to check a change">
+            <li>
+              <button aria-pressed="false" aria-controls="declare" id="step-1">
+                <span class="num">01</span>
+                <span><strong>Mark the rules you need</strong>
+                  <span class="description">Choose the passages your assistant needs, like the rule about unused items. Save a working example as a baseline.</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button aria-pressed="true" aria-controls="locate" id="step-2">
+                <span class="num">02</span>
+                <span><strong>Find the step that lost it</strong>
+                  <span class="description">ContextTrace records the text after each step. Here, sorting the documents kept the rule. The next step, text compression, cut it.</span>
+                </span>
+              </button>
+            </li>
+            <li>
+              <button aria-pressed="false" aria-controls="verify" id="step-3">
+                <span class="num">03</span>
+                <span><strong>Test the fix on every change</strong>
+                  <span class="description">In this example, the fix keeps each question with its answer. Add the check to GitHub Actions so it flags future losses before you merge.</span>
+                </span>
+              </button>
+            </li>
+          </ol>
+          <div class="display" aria-live="polite">
+            <section class="sheet" id="declare" hidden>
+              <div class="caption"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M8 12h8m-8 5h6"/></svg> Reviewed example</div>
+              <h3>Returns FAQ</h3>
+              <div class="keep">
+                <span>Q1</span><b>What is the Atlas return window?</b>
+                <span>A1</span><b>Atlas accepts returns within 30 days.</b>
+              </div>
+              <div class="keep">
+                <span>Q2</span><b>Which items qualify?</b>
+                <span>A2</span><b><mark>The item must be unused.</mark></b>
+              </div>
+              <p>Two questions and their answers give us four fields to track.</p>
+            </section>
+            <section class="sheet" id="locate">
+              <div class="caption"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 5 1.4 5.2A3 3 0 0 0 13.8 13l5.2 1-5.2 1.4a3 3 0 0 0-2.4 2.4L10 23l-1.4-5.2a3 3 0 0 0-2.4-2.4L1 14l5.2-1.4a3 3 0 0 0 2.4-2.4L10 5Zm8-4v7m-3.5-3.5h7"/></svg> Assistant’s answer</div>
+              <blockquote>“Atlas accepts returns within 30 days.”</blockquote>
+              <div class="fact">Answer supported by the text <strong class="good">100%</strong></div>
+              <div class="fact">Required FAQ fields kept <strong class="bad">3 of 4</strong></div>
+              <div class="fact">Lost during <strong class="bad">Compression</strong></div>
+              <p>We track two questions and their answers. The eligibility question survived, but its answer disappeared.</p>
+            </section>
+            <section class="sheet" id="verify" hidden>
+              <div class="caption"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5.5-6"/></svg> Check after the fix</div>
+              <blockquote>“Atlas accepts returns within 30 days.”</blockquote>
+              <div class="fact">Answer supported by the text <strong class="good">100%</strong></div>
+              <div class="fact">Required FAQ fields kept <strong class="good">4 of 4</strong></div>
+              <div class="fact">Strict check <strong class="good">Passed</strong></div>
+              <p>The answer stayed the same. The assistant now also has the unused-item rule available.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section class="setup band" id="quickstart" aria-labelledby="start-title">
+        <div class="wrap split">
           <div>
             <div class="eyebrow">Quickstart</div>
-            <h2>Reproduce the failure.<br />Verify the fix.</h2>
-            <p>
-              Install ContextTrace in a fresh Python environment. Open the printed link to compare
-              both runs. In your repository, run <code>contexttrace init --ci</code> to add a GitHub check.
-            </p>
-            <a class="textlink" href="demo/index.html">Explore all seven synthetic runs →</a>
+            <h2 id="start-title">Try it on your machine.</h2>
+            <p class="lead">Install the ContextTrace Python SDK and command-line tool in a Python 3.10+ environment. Run the example, then open the link it prints to compare both runs.</p>
+            <div class="actions">
+              <a class="icon-link" href="https://github.com/samarth1412/Context-Trace/blob/main/docs/stage-evidence.md">Connect your app <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+              <a class="icon-link" href="https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md">GitHub Actions guide <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+            </div>
           </div>
           <div class="terminal">
-            <header>
-              <div class="tabbar" role="group" aria-label="Code examples">
-                <button aria-pressed="true" id="cli">Terminal</button
-                ><button aria-pressed="false" id="async">LangChain</button>
+            <div class="heads">
+              <div class="toggle" role="group" aria-label="Code examples">
+                <button id="cli" aria-pressed="true" aria-controls="commands">Terminal</button>
+                <button id="ci" aria-pressed="false" aria-controls="workflow">GitHub CI</button>
+                <button id="async" aria-pressed="false" aria-controls="snippet">LangChain</button>
               </div>
-              <button id="copy">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  aria-hidden="true"
-                >
-                  <rect x="8" y="8" width="13" height="13" rx="3" />
-                  <path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" /></svg
-                ><span aria-live="polite">Copy</span>
-              </button>
-            </header>
+              <button class="copy" id="copy" aria-label="Copy visible code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></svg><span aria-live="polite">Copy</span></button>
+            </div>
             <div id="commands">
               <pre tabindex="0"><code>python -m pip install --upgrade contexttrace
 contexttrace quickstart</code></pre>
-              <div class="mono out">
-                <i>BLOCK</i> &nbsp;Truncated answer &nbsp; 3/4 kept<br /><i>PASS</i> &nbsp; Restored answer
-                &nbsp; &nbsp;4/4 kept
+              <div class="out">
+                <div><b class="bad">BLOCK</b> Before fix · 3/4 kept</div>
+                <div><b class="good">PASS</b> After fix &nbsp;· 4/4 kept</div>
               </div>
-              <small>Python 3.10+ · Base SDK · Synthetic Atlas returns policy</small>
+              <small>Runs offline after installation using the fictional Atlas returns policy.</small>
+            </div>
+            <div id="workflow" hidden>
+              <pre tabindex="0"><code>python -m pip install --upgrade contexttrace
+contexttrace init --ci</code></pre>
+              <div class="out"><b class="warn">WARN</b> Example · report-only mode</div>
+              <small>Run in your repository root. Review the sample capture script, baseline, and workflow before committing. The first pull request adds the baseline. After merging, select <b>Run workflow</b> in GitHub Actions.</small>
             </div>
             <div id="snippet" hidden>
               <pre tabindex="0"><code>from contexttrace import LangChainEvidence, bind_langchain_qa
@@ -966,80 +655,152 @@ async def capture(rows, query, ranker, compressor, generate):
     await run.aselect("rerank", ranker)
     selected = await run.aselect("compression", compressor)
     return run.trace(query=query, answer=await generate(selected))</code></pre>
-              <small
-                >Use the LangChain extra. Supply document, question and answer triples with stable IDs and
-                your own async selectors.</small
-              >
+              <small>Pass in your async functions and rows of (document, question, answer). Use stable document IDs and preserve source metadata. <a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/stage-evidence.md">See a working example</a>.</small>
             </div>
           </div>
         </div>
       </section>
-      <section class="study band" id="validation">
-        <div class="split wrap">
+
+      <section class="wrap band" id="validation" aria-labelledby="validation-title">
+        <div class="split study">
           <div>
-            <div class="eyebrow">Validation</div>
-            <h2>Same prompt.<br />Two ways to lose a clause.</h2>
-            <p>
-              We ran six saved retrieval outputs through two public RAG formatters. Cutting a prompt at
-              different steps produced the same final text. Could the trace tell us where the cut happened?
-            </p>
-            <a href="demo/START-HERE.html">Try the five-minute reviewer exercise →</a>
+            <div class="eyebrow">Benchmarks</div>
+            <h2 id="validation-title">Can we pinpoint where text disappeared?</h2>
+            <p class="lead">We took six saved search results and ran them through two open-source tools that prepare text for AI models. Across 120 comparisons, we deliberately cut a required passage in 48 cases.</p>
+            <a class="icon-link" href="https://github.com/samarth1412/Context-Trace/blob/main/benchmarks/real_world_rag/prompt-results.md">Read the experiment and results <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
           </div>
-          <div class="results">
-            <div class="stat"><b>32</b><span>losses located at the correct step</span></div>
-            <div class="stat"><b>16</b><span>losses narrowed to an interval across a capture gap</span></div>
-            <div class="stat"><b>72</b><span>comparisons kept the required clause</span></div>
-            <p>
-              Answer support also fell in all 48 loss cases. The replay tested localization on controlled
-              cuts. It used repeated inputs and no live customers.
-            </p>
+          <div>
+            <div class="statline"><h3>48 controlled losses</h3><span>Offline replay</span></div>
+            <div class="meter" aria-hidden="true"></div>
+            <div class="count"><b>32</b><div><strong>Located at the exact step</strong><p>The trace showed which operation cut the text.</p></div></div>
+            <div class="count"><b>16</b><div><strong>Narrowed to a range of steps</strong><p>A missing snapshot meant we could only say where the rule was last seen and first absent.</p></div></div>
             <details>
-              <summary>How we ran the 120 comparisons</summary>
-              <p>
-                We used the prompt formatters from localRAG and Ollama and HuggingFace RAG Engine. For each
-                formatted input we chose one required span and held the original answer constant. We compared
-                an unchanged run and three character limits at budgeting, at assembly and with budgeting
-                hidden. We checked each span against the expected text prefix.
-              </p>
-              <p>
-                Of the 72 retained cases, 40 passed. The rest blocked because of lower claim quality (12), a
-                gap in capture (14) or both (6). This maintainer-run experiment used existing retrieval
-                outputs from three public projects.
-              </p>
+              <summary>What these numbers mean</summary>
+              <p>We held the answer fixed and changed the text length during budgeting or prompt assembly. In this experiment, answer support also fell in every loss case. The test measures how precisely ContextTrace locates a cut on these inputs.</p>
+              <p>The other 72 comparisons kept the passage. Of those, 40 passed. Lower answer support, incomplete capture, or both blocked the others. We used repeated inputs and simulated changes. Production accuracy remains unmeasured.</p>
             </details>
           </div>
         </div>
       </section>
+      <section class="questions" id="faq" aria-labelledby="faq-title">
+        <div class="wrap split">
+          <div>
+            <h2 id="faq-title">Common questions</h2>
+            <a class="icon-link" href="https://github.com/samarth1412/Context-Trace/issues">Ask on GitHub <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+          </div>
+          <div>
+            <details>
+              <summary>Who is ContextTrace for?</summary>
+              <p>It’s for developers building AI assistants that answer questions using documents, like support bots or internal search tools. This approach is called retrieval-augmented generation (RAG). ContextTrace records what happens to the documents between search and the model’s input.</p>
+            </details>
+            <details>
+              <summary>How does it know which facts matter?</summary>
+              <p>You choose the text to protect, such as a policy exception, a date, or a question and its answer. ContextTrace follows those requirements through the steps you record. Strict checks flag changed wording too, so review paraphrases before enforcing a check.</p>
+            </details>
+            <details>
+              <summary>Does it fix the assistant automatically?</summary>
+              <p>You make the change. ContextTrace shows where to look and compares a new run with your reviewed example. A passing check means those requirements survived. It cannot establish that a source is current or that every possible answer is correct.</p>
+            </details>
+            <details>
+              <summary>Do my documents leave my machine?</summary>
+              <p>Local tracing and the default checks run on your machine. Traces and HTML reports can include original text. Keep them private, use sanitized samples in GitHub Actions, and use the dashboard’s <b>Export JSON</b> for a redacted summary. <a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/privacy.md">Privacy controls</a></p>
+            </details>
+          </div>
+        </div>
+      </section>
+      <section class="outro">
+        <div class="wrap heads">
+          <div>
+            <h2>Would you ship this change?</h2>
+            <p>Review a missing rule, a gap in the trace, and a rewritten answer.</p>
+          </div>
+          <a class="cta primary" href="demo/START-HERE.html">Try the 5-minute exercise <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        </div>
+      </section>
     </main>
-    <footer class="wrap">
-      <a class="brand" href="#top">ContextTrace</a><small>Built by Samarth Vinayaka · 1.6.0</small>
-      <div class="links"><a href="https://github.com/samarth1412/Context-Trace">GitHub ↗</a><a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md">CI guide ↗</a><a href="demo/index.html">Dashboard ↗</a></div>
+    <footer>
+      <div class="wrap heads">
+        <a class="brand" href="#top" aria-label="ContextTrace home">
+          <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed"/>
+            <path d="m4 18 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round"/>
+            <path d="m4 25 14 8 14-8" stroke="#9484fc" stroke-width="4" stroke-linejoin="round"/>
+          </svg>
+          ContextTrace
+        </a>
+        <div class="links">
+          <a href="https://github.com/samarth1412/Context-Trace">GitHub</a>
+          <a href="https://pypi.org/project/contexttrace/">PyPI</a>
+          <a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md">CI guide</a>
+          <a href="https://github.com/samarth1412/Context-Trace/blob/main/docs/evidence-case-study.md">Case study</a>
+          <a href="demo/index.html">Live demo</a>
+        </div>
+        <small>Built by Samarth Vinayaka · <a href="https://github.com/samarth1412/Context-Trace/releases/tag/v1.6.0">v1.6.0</a></small>
+      </div>
     </footer>
+    <dialog id="tour" aria-labelledby="tour-title">
+      <div class="heads">
+        <h2 id="tour-title">Follow the missing rule</h2>
+        <button aria-label="Close video" id="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+      </div>
+      <video controls playsinline preload="none" aria-label="30-second walkthrough of the Atlas returns example">
+        <source src="assets/demos/atlas-walkthrough.mp4" type="video/mp4" />
+        <track kind="captions" label="English" srclang="en" src="assets/demos/atlas-walkthrough.vtt" />
+      </video>
+      <div class="heads">
+        <a href="assets/demos/atlas-walkthrough.vtt">Captions</a>
+        <a href="demo/index.html">Open the demo →</a>
+      </div>
+    </dialog>
     <script>
       "use strict";
-      const byId = (id) => document.getElementById(id);
-      function toggle(left, right, update) {
-        [left, right].forEach((id, i) => {
-          byId(id).onclick = () => {
-            byId(left).setAttribute("aria-pressed", String(i === 0));
-            byId(right).setAttribute("aria-pressed", String(i === 1));
-            update(i === 1);
-          };
-        });
+      const get = (id) => document.getElementById(id);
+
+      function selection(selector, onSelect) {
+        const buttons = document.querySelectorAll(selector);
+        for (const button of buttons) {
+          button.addEventListener("click", () => {
+            for (const other of buttons) {
+              const selected = other === button;
+              other.setAttribute("aria-pressed", String(selected));
+              if (other.hasAttribute("aria-controls")) {
+                get(other.getAttribute("aria-controls")).hidden = !selected;
+              }
+            }
+            onSelect?.(button);
+          });
+        }
       }
-      toggle("before", "after", (fixed) => {
-        byId("trace").classList.toggle("fixed", fixed);
-        byId("retention").textContent = fixed ? "4 / 4" : "3 / 4";
-        byId("verdict").textContent = fixed ? "Passed" : "Blocked";
-        byId("explain").textContent = fixed ? "Restored after compression" : "Dropped during compression";
+
+      // These summaries describe the recorded Atlas runs, without running a model.
+      const trace = get("trace");
+      const repair = {
+        explain: "The fix keeps both policy rules",
+        impact: "The app now keeps each question with its answer. The AI gets the time limit and the unused-item rule.",
+        retention: "2 of 2",
+        verdict: "Passed",
+        "diagram-title": "Both rules reach the AI after the app ranks and shortens the policy."
+      };
+      const original = Object.fromEntries(
+        Object.keys(repair).map(id => [id, get(id).textContent])
+      );
+      selection("#trace button", button => {
+        const fixed = button.id === "after";
+        if (fixed === trace.classList.contains("fixed")) return;
+        trace.classList.toggle("fixed", fixed);
+        for (const [id, text] of Object.entries(fixed ? repair : original)) {
+          get(id).textContent = text;
+        }
+        trace.classList.remove("changed");
+        requestAnimationFrame(() => requestAnimationFrame(() => trace.classList.add("changed")));
       });
-      const label = byId("copy").querySelector("span");
-      toggle("cli", "async", (asyncMode) => {
-        byId("commands").hidden = asyncMode;
-        byId("snippet").hidden = !asyncMode;
-        label.textContent = "Copy";
-      });
-      byId("copy").onclick = async () => {
+
+      selection(".steps button");
+      const copy = get("copy");
+      const label = copy.querySelector("span");
+      let reset;
+      selection(".terminal .toggle button", () => { label.textContent = "Copy"; });
+      copy.addEventListener("click", async () => {
         const code = document.querySelector(".terminal div:not([hidden]) > pre code");
         try {
           await navigator.clipboard.writeText(code.textContent);
@@ -1051,7 +812,45 @@ async def capture(rows, query, ranker, compressor, generate):
           window.getSelection().addRange(range);
           label.textContent = "Selected";
         }
-      };
+        clearTimeout(reset);
+        reset = setTimeout(() => { label.textContent = "Copy"; }, 2300);
+      });
+
+      const menu = document.querySelector(".menu");
+      const nav = get("nav");
+      function setMenu(open) {
+        menu.setAttribute("aria-expanded", String(open));
+        nav.classList.toggle("open", open);
+      }
+      menu.addEventListener("click", () => {
+        const opening = !nav.classList.contains("open");
+        setMenu(opening);
+        if (opening) nav.querySelector("a").focus({preventScroll: true});
+      });
+      document.addEventListener("click", event => {
+        if (!menu.contains(event.target)) setMenu(false);
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && nav.classList.contains("open")) {
+          setMenu(false);
+          menu.focus();
+        }
+      });
+      document.addEventListener("focusin", event => {
+        if (!menu.contains(event.target) && !nav.contains(event.target)) setMenu(false);
+      });
+
+      const tour = get("tour");
+      const video = tour.querySelector("video");
+      get("watch").addEventListener("click", event => {
+        if (!tour.showModal || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        tour.showModal();
+        video.play().catch(() => { /* Native controls remain available. */ });
+      });
+      get("close").addEventListener("click", () => tour.close());
+      tour.addEventListener("click", event => { if (event.target === tour) tour.close(); });
+      tour.addEventListener("close", () => video.pause());
     </script>
   </body>
 </html>

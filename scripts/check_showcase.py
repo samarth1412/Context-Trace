@@ -5,13 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def check_browser(browser, site, kit):
-    for width in (1440, 1024, 768, 390, 320):
+    for width in (1440, 1024, 781, 768, 390, 320):
         page = browser.new_page(
             viewport={"width": width, "height": 880},
             offline=True,
@@ -36,25 +36,53 @@ def check_browser(browser, site, kit):
         """)
         page.goto((site / "index.html").as_uri())
         assert page.evaluate("document.body.scrollWidth") <= width
+        assert "The item must be unused." in page.inner_text(".policy")
+        assert page.inner_text("#retention") == "1 of 2"
         assert page.inner_text("#verdict") == "Blocked"
         page.locator("#after").press("Enter")
         assert (
-            page.inner_text("#retention") == "4 / 4"
+            page.inner_text("#retention") == "2 of 2"
             and page.inner_text("#verdict") == "Passed"
         )
         page.click("#before")
-        assert page.inner_text("#retention") == "3 / 4"
+        assert page.inner_text("#retention") == "1 of 2"
+        if page.locator(".menu").is_visible():
+            page.locator(".menu").press("Enter")
+            expect(page.locator("#nav a").first).to_be_focused()
+            page.keyboard.press("Escape")
+            assert page.locator("#nav").is_hidden()
+        for number, sheet, text in (
+            (1, "declare", "The item must be unused."),
+            (2, "locate", "3 of 4"),
+            (3, "verify", "4 of 4"),
+        ):
+            page.locator(f"#step-{number}").press("Enter")
+            assert page.locator(f"#{sheet}").is_visible()
+            assert text in page.inner_text(f"#{sheet}")
+            assert page.locator(".sheet:visible").count() == 1
         page.click("#copy")
         assert page.evaluate("window.copied").splitlines() == [
             "python -m pip install --upgrade contexttrace",
             "contexttrace quickstart",
         ]
+        page.click("#ci")
+        page.click("#copy")
+        assert (
+            page.evaluate("window.copied").splitlines()[-1] == "contexttrace init --ci"
+        )
         page.click("#async")
         page.click("#copy")
         snippet = page.evaluate("window.copied")
         assert "await run.aselect" in snippet
         compile(snippet, "LangChain example", "exec")
-        page.click("summary")
+        page.click("#cli")
+        page.click("#copy")
+        assert (
+            page.evaluate("window.copied").splitlines()[-1] == "contexttrace quickstart"
+        )
+        for summary in page.locator("summary").all():
+            summary.click()
+            assert summary.evaluate("el => el.parentElement.open")
         assert page.evaluate("document.body.scrollWidth") <= width
         page.click("#open")
         page.wait_for_selector("#plot .ribbon")
@@ -90,9 +118,13 @@ def main():
         page = browser.new_page(offline=True)
         page.goto((site / "index.html").as_uri())
         page.click("#watch")
-        page.wait_for_function(
-            "document.querySelector('video')?.duration === 30", timeout=5000
-        )
+        page.wait_for_selector("#tour[open]")
+        player = page.locator("#tour video")
+        expect(player).to_have_js_property("duration", 30)
+        expect(player).to_have_js_property("paused", False)
+        page.keyboard.press("Escape")
+        expect(player).to_have_js_property("paused", True)
+        assert page.locator("#tour").is_hidden()
         print(
             "Walkthrough opens from the extracted landing page and runs for 30 seconds."
         )
