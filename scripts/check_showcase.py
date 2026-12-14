@@ -45,7 +45,10 @@ def check_browser(browser, site, kit):
         page.click("#before")
         assert page.inner_text("#retention") == "3 / 4"
         page.click("#copy")
-        assert page.evaluate("window.copied").endswith("contexttrace quickstart")
+        assert page.evaluate("window.copied").splitlines() == [
+            "python -m pip install --upgrade contexttrace",
+            "contexttrace quickstart",
+        ]
         page.click("#async")
         page.click("#copy")
         snippet = page.evaluate("window.copied")

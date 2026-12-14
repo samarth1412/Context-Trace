@@ -4,6 +4,21 @@ All notable changes to ContextTrace will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses semantic versioning after public release.
 
+## [1.6.0] - 2026-12-14
+
+### Added
+
+- `contexttrace init --ci` creates a synthetic baseline, editable two-stage
+  capture script and report-only GitHub workflow. Existing files are preserved.
+- The first stable release of the offline dashboard, regression quickstart,
+  staged LangChain capture and evidence checks described below.
+
+### Fixed
+
+- Updated the documented action revision to understand staged traces.
+  A separate consumer test checks coverage, a real warning and a passing repair.
+- [Installation and CI guide](docs/ci.md) and [release notes](release/v1.6.0.md).
+
 ## [1.6.0rc1] - Local release candidate
 
 ### Added

@@ -7,7 +7,7 @@ step to inspect.
 
 ## Try the app
 
-Use Python 3.11 and the release candidate checkout. The demo uses synthetic
+Use Python 3.11 and a ContextTrace checkout. The demo uses synthetic
 records and local LangChain runnables. No model credentials are required.
 
 ```bash

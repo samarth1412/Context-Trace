@@ -1,6 +1,6 @@
 # Review an evidence regression
 
-ContextTrace 1.6.0rc1 includes an offline dashboard for comparing a reviewed
+ContextTrace 1.6.0 includes an offline dashboard for comparing a reviewed
 trace with regenerated candidates. The browser can open a single HTML file.
 The seven bundled runs come from the [Atlas FAQ selectors](../examples/langchain_stages/run.py).
 
@@ -12,7 +12,7 @@ Extract the reviewer ZIP and open `START-HERE.html`. You can also generate
 a copy from the SDK.
 
 ```bash
-python -m pip install ./packages/contexttrace
+python -m pip install --upgrade contexttrace
 contexttrace dashboard --demo --out demo.html
 ```
 
