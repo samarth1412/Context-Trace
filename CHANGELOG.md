@@ -4,6 +4,17 @@ All notable changes to ContextTrace will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses semantic versioning after public release.
 
+## [1.5.0.dev0] - Unreleased
+
+### Added
+
+- `LangChainEvidence` runs document selectors and captures their outputs.
+  `bind_langchain_qa` derives linked requirements from structured records.
+- The staged reader locates dropped units and missing items, preserves
+  source offsets for repeated text and reports intervals across missing steps.
+- [Offline example and capture contract](docs/stage-evidence.md) and a
+  [maintainer-run comparison](benchmarks/stage_evidence/README.md).
+
 ## [1.4.0] - Unreleased
 
 ### Added

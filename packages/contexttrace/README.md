@@ -23,6 +23,28 @@ pip install contexttrace
 contexttrace init
 ```
 
+## Stage capture · 1.5.0 development preview
+
+Use the `langchain` extra for the [two-stage example](https://github.com/samarth1412/Context-Trace/blob/main/examples/langchain_stages/run.py).
+Start with full LangChain documents carrying stable IDs. Bind the required
+fields from your own structured FAQ rows, then run your synchronous selectors.
+
+```python
+from contexttrace import LangChainEvidence, bind_langchain_qa
+
+sources = [bind_langchain_qa(doc, question=q, answer=a) for doc, q, a in rows]
+run = LangChainEvidence(sources, scope="unit")
+run.select("rerank", ranker)
+selected = run.select("compression", compressor)
+trace = run.trace(query=query, answer=generate(selected))
+```
+
+Use one recorder per request. Keep `contexttrace_parent` on derived
+fragments and give each selected document a unique ID. Only the final
+selection is passed to the answer verifier. A portable trace contains
+source and intermediate text, so treat it as private. Use `compare --ci`
+for a redacted summary.
+
 ## Evidence Regression CI · 1.4.0
 
 Use a 1.4.0 source install or wheel for this check. Capture a reviewed

@@ -1,5 +1,9 @@
 # Evidence Regression CI
 
+For 1.5.0 development builds, [stage capture](stage-evidence.md) distinguishes
+a confirmed source removal from an unobserved step. Pin an action revision
+that includes the staged reader when comparing these traces.
+
 Check whether a pipeline change drops a required source span or linked part.
 In the [Atlas sample](../examples/evidence_ci), the answer still cites the
 30-day return window after the selector loses the unused-item condition.

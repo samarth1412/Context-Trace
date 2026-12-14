@@ -62,7 +62,7 @@ jobs:
             tests: packages/contexttrace/tests/test_fastapi_middleware.py
           - integration: langchain
             extra: langchain
-            tests: packages/contexttrace/tests/test_langchain_integration.py
+            tests: packages/contexttrace/tests/test_langchain_integration.py packages/contexttrace/tests/test_stage_evidence.py
           - integration: langgraph
             extra: langgraph
             tests: packages/contexttrace/tests/test_langgraph_integration.py
@@ -81,6 +81,9 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e "./packages/contexttrace[test,${{ matrix.extra }}]"
       - run: python -m pytest -q ${{ matrix.tests }} packages/contexttrace/tests/test_integration_concurrency.py
+      - name: Exercise the staged FAQ selectors
+        if: matrix.integration == 'langchain'
+        run: python examples/langchain_stages/run.py >> "$GITHUB_STEP_SUMMARY"
 
   wheel-smoke:
     name: Wheel smoke (${{ matrix.os }})

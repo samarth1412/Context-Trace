@@ -32,6 +32,26 @@ default.
 Latest release: **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
 tested on Python 3.10 through 3.13.
 
+## Find the step that dropped a condition · 1.5.0 development preview
+
+The LangChain demo runs the same question through ranking and compression.
+The answer stays supported in each case. The check shows where the evidence changed.
+
+| Pipeline change | Requirements retained | Review result |
+|---|---:|---|
+| Shorten the eligibility FAQ | 3/4 | Block at `compression` |
+| Remove the eligibility document | 2/4 | Block at `rerank` |
+| Skip ranking capture and lose an answer | 3/4 | Block, source → compression interval |
+| Split the question and answer across selected fragments | 4/4 | Pass under unit scope |
+
+```bash
+python -m pip install "./packages/contexttrace[langchain]"
+python examples/langchain_stages/run.py
+```
+
+[Instrument your selector](docs/stage-evidence.md) · [Inspect the 60-pair pilot](benchmarks/stage_evidence/README.md)
+· [Run the demo](examples/langchain_stages/run.py)
+
 ## Evidence Regression CI · 1.4.0 development preview
 
 A developer shortens a returns policy to one sentence. The answer still

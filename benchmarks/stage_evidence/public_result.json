@@ -1,0 +1,73 @@
+{
+  "revision": "1fdb7d0e4f1d3e731c8397332452715512f18667",
+  "function_sha256": "0bda8bd9e7f624a5336a051b8c0353dfb219a36c2b0941617ca277656a2a33f2",
+  "results": {
+    "shortened": {
+      "schema_version": "1.0",
+      "status": "warn",
+      "report_only": true,
+      "case": "\u2014",
+      "failures": [
+        "verification regression detected"
+      ],
+      "claim_regression": false,
+      "answer_support": {
+        "before": 1.0,
+        "after": 1.0
+      },
+      "requirements": {
+        "expected": 4,
+        "baseline_assessed": 4,
+        "baseline_retained": 4,
+        "assessed": 4,
+        "retained": 2
+      },
+      "unknown": false,
+      "new_losses": 2,
+      "current_issues": 2,
+      "resolved_losses": 0,
+      "findings": [
+        {
+          "change": "new",
+          "code": "source_unit_dropped",
+          "stage": "top_k",
+          "source": "eligibility",
+          "item": "question",
+          "role": "question"
+        },
+        {
+          "change": "new",
+          "code": "source_unit_dropped",
+          "stage": "top_k",
+          "source": "eligibility",
+          "item": "answer",
+          "role": "answer"
+        }
+      ]
+    },
+    "restored": {
+      "schema_version": "1.0",
+      "status": "pass",
+      "report_only": true,
+      "case": "\u2014",
+      "failures": [],
+      "claim_regression": false,
+      "answer_support": {
+        "before": 1.0,
+        "after": 1.0
+      },
+      "requirements": {
+        "expected": 4,
+        "baseline_assessed": 4,
+        "baseline_retained": 4,
+        "assessed": 4,
+        "retained": 4
+      },
+      "unknown": false,
+      "new_losses": 0,
+      "current_issues": 0,
+      "resolved_losses": 0,
+      "findings": []
+    }
+  }
+}
