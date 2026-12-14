@@ -1,0 +1,66 @@
+name: Evidence regression
+
+on:
+  pull_request:
+    paths:
+      - examples/evidence_ci/**
+      - packages/contexttrace/contexttrace/**
+      - .github/actions/contexttrace-rag-eval/**
+      - .github/workflows/evidence-regression.yml
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Select a capture to compare with the reviewed Atlas policy
+        type: choice
+        options: [fixed, regression, missing-capture]
+        default: fixed
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: Atlas returns policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whether the demo has a reviewed baseline
+        id: baseline
+        env:
+          REVISION: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          path=examples/evidence_ci/baseline.json
+          git cat-file -e "$REVISION^{commit}"
+          if ! git cat-file -e "$REVISION:$path" 2>/dev/null && git diff --name-only --diff-filter=A "$REVISION" HEAD -- "$path" | grep -Fxq "$path"; then
+            echo '::warning::First installation. Review the new fixture before enabling the demo check.'
+            echo 'No reviewed Atlas baseline in the base revision. Comparison was skipped.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'bootstrap=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.baseline.outputs.bootstrap != 'true'
+        with:
+          python-version: "3.11"
+      - name: Capture the current selection
+        if: steps.baseline.outputs.bootstrap != 'true'
+        env:
+          SCENARIO: ${{ inputs.scenario || 'fixed' }}
+        run: |
+          case "$SCENARIO" in
+            fixed) args=() ;;
+            regression) args=(--sentences 1) ;;
+            missing-capture) args=(--without-lineage) ;;
+            *) exit 2 ;;
+          esac
+          python -I examples/evidence_ci/pipeline.py "${args[@]}" > "$RUNNER_TEMP/candidate.json"
+      - name: Check evidence against the reviewed baseline
+        if: steps.baseline.outputs.bootstrap != 'true'
+        uses: ./.github/actions/contexttrace-rag-eval
+        with:
+          mode: compare
+          baseline_path: examples/evidence_ci/baseline.json
+          candidate_path: ${{ runner.temp }}/candidate.json
+          show_ids: "true"

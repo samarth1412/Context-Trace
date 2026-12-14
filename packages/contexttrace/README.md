@@ -1,6 +1,6 @@
 # ContextTrace
 
-**Local-first evidence-chain forensics for RAG and AI agents.**
+**Catch evidence your RAG pipeline drops, even when the answer still scores 100%.**
 
 ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
 query through retrieved context, answer claims, citations, verdicts, root cause,
@@ -22,6 +22,29 @@ default.
 pip install contexttrace
 contexttrace init
 ```
+
+## Evidence Regression CI · 1.4.0
+
+Use a 1.4.0 source install or wheel for this check. Capture a reviewed
+trace with required source spans or linked parts. Regenerate the candidate
+with the same question after changing your selector.
+
+```bash
+contexttrace compare baseline.json candidate.json --ci
+contexttrace compare baseline.json candidate.json --ci --json --report-only
+contexttrace suite create baseline.json --require-integrity --out suite.json
+```
+
+The check reports answer support, retained requirements and coverage
+separately. New losses, answer regressions and incomplete coverage block
+by default. The redacted comparison omits trace text and identifiers.
+Use `--show-ids` only with reviewed public labels. The suite contains the
+original trace and should stay private.
+
+The [Atlas example](https://github.com/samarth1412/Context-Trace/tree/main/examples/evidence_ci)
+shows a change from 3/3 to 2/3 retained conditions with unchanged support.
+See the [GitHub Actions guide](https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md)
+for the PR workflow and exit codes.
 
 ## Quickstart
 

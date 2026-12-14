@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/contexttrace?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/contexttrace)
 
-**Local-first evidence-chain forensics for RAG and AI agents.**
+**Catch evidence your RAG pipeline drops, even when the answer still scores 100%.**
 
 ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
 query through retrieved context, answer claims, citations, verdicts, root cause,
@@ -32,7 +32,42 @@ default.
 Latest release: **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
 tested on Python 3.10 through 3.13.
 
-## Upcoming patch · 1.3.1
+## Evidence Regression CI · 1.4.0 development preview
+
+A developer shortens a returns policy to one sentence. The answer still
+quotes the 30-day window, but the **unused item** condition disappears.
+ContextTrace flags the selection change in the pull request summary.
+
+| Atlas check | Reviewed | [Shortened](examples/evidence_ci/results/regression.md) | [Repaired](examples/evidence_ci/results/fixed.md) | [Capture missing](examples/evidence_ci/results/missing-capture.md) |
+|---|---:|---:|---:|---:|
+| Answer support | 100% | 100% | 100% | 100% |
+| Required evidence retained | 3/3 | 2/3 | 3/3 | Unknown |
+| Requirements assessed | 3/3 | 3/3 | 3/3 | 0/3 |
+| Decision | Baseline | **Block** | **Pass** | **Block** |
+
+Run the complete offline demo from this checkout.
+
+```bash
+python -m pip install ./packages/contexttrace
+bash scripts/demo_evidence_ci.sh
+```
+
+To try each change yourself, run the fictional app directly. The first
+comparison intentionally exits 1. The second runs the repaired selector and exits 0.
+
+```bash
+cd examples/evidence_ci
+python -I pipeline.py --sentences 1 > candidate.json
+contexttrace compare baseline.json candidate.json --ci --show-ids
+python -I pipeline.py --sentences 2 > candidate.json
+contexttrace compare baseline.json candidate.json --ci --show-ids
+```
+
+[Install the PR check](docs/ci.md) · [Try the sample app](examples/evidence_ci) ·
+[Read the redacted JSON](examples/evidence_ci/results/regression.json) ·
+[Release notes](release/v1.4.0.md)
+
+## Privacy and replay fixes · 1.3.1
 
 On the development branch, an answer can keep a perfect support score and
 still fail a regression check when a selector drops a required condition.

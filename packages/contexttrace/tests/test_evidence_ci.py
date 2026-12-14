@@ -1,6 +1,8 @@
 """Exercise the same reviewed requirements through saved traces and live replay."""
 
 import json
+import subprocess
+import sys
 from copy import deepcopy
 from pathlib import Path
 
@@ -219,3 +221,21 @@ def test_cli_advisory_and_html_exclusion(tmp_path):
     assert main([*args, "--ci", "--fail-on", "new_evidence_loss"]) == 1
     assert main([*args, "--ci", "--report"]) == 2
     assert main([*args, "--show-ids"]) == 2
+
+
+@pytest.mark.parametrize(
+    "scenario,args,code",
+    [
+        ("regression", ["--sentences", "1"], 1),
+        ("fixed", [], 0),
+        ("missing-capture", ["--without-lineage"], 1),
+    ],
+)
+def test_regenerate_demo_and_match_action_summary(scenario, args, code, tmp_path, capsys):
+    candidate = subprocess.check_output(
+        [sys.executable, "-I", str(DEMO / "pipeline.py"), *args], cwd=tmp_path
+    )
+    path = write(tmp_path, json.loads(candidate))
+    assert main(["compare", str(BASE), path, "--ci", "--show-ids"]) == code
+    expected = DEMO / "results" / f"{scenario}.md"
+    assert capsys.readouterr().out.rstrip() == expected.read_text(encoding="utf-8").rstrip()

@@ -2,7 +2,7 @@
 
 ## Catch evidence loss with an unchanged answer
 
-Use a 1.3.1 source install or wheel. Run this example in an empty directory.
+Use a 1.3.1 or newer source install or wheel. Run this example in an empty directory.
 The only difference between the two inputs is the selected text.
 
 ```python
@@ -49,11 +49,17 @@ selector and rerun the original comparison against the same baseline.
 
 To require complete capture as well as passing replay cases, run
 `contexttrace suite run suite.json --endpoint http://localhost:8000/query --fail-on any_failure --fail-on unknown_integrity`.
-Explicit suite gates replace the default failure and error checks, so include
+In legacy suites explicit gates replace the default failure and error checks, so include
 `any_failure` when adding stricter rules. A must-pass case checks all current
 losses even when the baseline was already broken. Keep a reviewed, passing
 baseline and preserve lineage in the endpoint response. Automatic replay
 checks use the saved trace, including in existing 0.1 and 0.2 suites.
+
+In 1.4.0, create a [required evidence suite](ci.md#endpoint-replay) with
+`contexttrace suite create base.json --require-integrity --out suite.json`.
+For CI, regenerate a portable candidate from the application and use
+`contexttrace compare base.json candidate.json --ci`. See the
+[working selector](../examples/evidence_ci) for an end-to-end example.
 
 Files with only claim verdicts can still be compared for claim regressions.
 They cannot establish source preservation. Use the explicit unknown gate when

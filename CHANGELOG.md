@@ -4,6 +4,17 @@ All notable changes to ContextTrace will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses semantic versioning after public release.
 
+## [1.4.0] - Unreleased
+
+### Added
+
+- Evidence Regression CI with separate answer support, required evidence retention
+  and coverage. `contexttrace compare --ci` emits redacted Markdown or versioned JSON.
+- An opt-in `suite create --require-integrity` policy for reviewed requirements
+  and complete capture on endpoint replay.
+- A GitHub Action comparison mode that reads the baseline from the PR base,
+  plus the [Atlas demo](examples/evidence_ci) and [upgrade notes](release/v1.4.0.md).
+
 ## [1.3.1] - Unreleased
 
 ### Fixed
