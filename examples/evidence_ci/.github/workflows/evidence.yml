@@ -23,7 +23,7 @@ jobs:
       - name: Capture the current selection
         run: python -I pipeline.py > "$RUNNER_TEMP/candidate.json"
       - name: Check evidence against the reviewed baseline
-        uses: samarth1412/Context-Trace/.github/actions/contexttrace-rag-eval@c965785d0042ba1935532daf6c7072629e835d8c
+        uses: samarth1412/Context-Trace/.github/actions/contexttrace-rag-eval@dc6b127c72899adf7b42c9344b55d6ccf9963ec1
         with:
           mode: compare
           baseline_path: baseline.json

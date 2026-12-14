@@ -94,6 +94,9 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ matrix.os == 'ubuntu-latest' && '0' || '1' }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -112,3 +115,6 @@ jobs:
           contexttrace compare .contexttrace/quickstart/baseline.json .contexttrace/quickstart/fixed.json --ci
           contexttrace dashboard --demo --out demo.html
           python -c "from contexttrace import ContextTrace, load_json_schema; print(ContextTrace, load_json_schema('TraceV1')['title'])"
+      - name: Exercise generated CI project against its pinned action
+        if: matrix.os == 'ubuntu-latest'
+        run: bash scripts/check_ci_starter.sh

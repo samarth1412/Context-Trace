@@ -16,12 +16,15 @@ the failure likely happened, and how to keep it from coming back. It is not a
 hosted dashboard. Traces, reports, judge cache, and SQLite state stay local by
 default.
 
-## Run the 1.6.0rc1 preview
+## Try ContextTrace 1.6.0
 
-From a local checkout, install the SDK into a fresh virtual environment.
+[Open the live demo](https://samarth1412.github.io/Context-Trace/demo/) ·
+[Watch the 30-second tour](https://samarth1412.github.io/Context-Trace/assets/demos/atlas-walkthrough.mp4)
+
+In a fresh Python environment, run
 
 ```bash
-python -m pip install ./packages/contexttrace
+python -m pip install --upgrade contexttrace
 contexttrace quickstart
 ```
 
@@ -29,6 +32,17 @@ Open the printed file link to compare the blocked run with its repair.
 The command writes three portable traces and a dashboard under
 `.contexttrace/quickstart/`. Repeat it safely or choose `--out DIR`.
 No API key, model download or framework is required.
+
+## Add a GitHub check
+
+In your repository root, run `contexttrace init --ci`. Review the generated
+`evals/contexttrace/capture.py`, synthetic `baseline.json` beside it and
+`.github/workflows/contexttrace.yml`. The check starts in report-only mode.
+When a PR introduces the baseline, the workflow waits for it to merge
+before comparing against it. Run the workflow manually after that merge.
+Use sanitized fixtures and keep private traces out of version control.
+
+[Connect your selectors](https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md)
 
 ## Interactive comparison
 
@@ -49,7 +63,7 @@ To review isolated FAQ rewrites with the pinned local model, add
 `--allow-paraphrases` can downgrade a likely equivalent rewrite to a
 warning. See the repository's dashboard guide for eligibility and limitations.
 
-## Stage capture · 1.5.0 development preview
+## Stage capture
 
 Use the `langchain` extra for the [two-stage example](https://github.com/samarth1412/Context-Trace/blob/main/examples/langchain_stages/run.py).
 Start with full LangChain documents carrying stable IDs. Bind the required
@@ -71,9 +85,9 @@ selection is passed to the answer verifier. A portable trace contains
 source and intermediate text, so treat it as private. Use `compare --ci`
 for a redacted summary.
 
-## Evidence Regression CI · 1.4.0
+## Evidence regression CI
 
-Use a 1.4.0 source install or wheel for this check. Capture a reviewed
+Capture a reviewed
 trace with required source spans or linked parts. Regenerate the candidate
 with the same question after changing your selector.
 

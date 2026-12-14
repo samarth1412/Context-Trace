@@ -54,8 +54,9 @@ jobs:
 
       - name: Build
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip build twine
           python -m build packages/contexttrace
+          python -m twine check --strict packages/contexttrace/dist/*
 
       - name: Smoke install wheel
         run: |
@@ -64,6 +65,11 @@ jobs:
           /tmp/contexttrace-smoke/bin/python -m pip install packages/contexttrace/dist/contexttrace-*.whl
           /tmp/contexttrace-smoke/bin/contexttrace --version
           /tmp/contexttrace-smoke/bin/python -c "from contexttrace import ContextTrace, __version__; print(__version__, ContextTrace)"
+          cd /tmp/contexttrace-smoke
+          bin/contexttrace quickstart
+          bin/contexttrace init --ci
+          bin/python -I evals/contexttrace/capture.py --out candidate.json
+          bin/contexttrace compare evals/contexttrace/baseline.json candidate.json --ci
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@v4

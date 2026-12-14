@@ -4,44 +4,40 @@ from __future__ import annotations
 
 import json
 import shlex
+from importlib.resources import files
 from pathlib import Path
 
+from contexttrace._version import __version__
 from contexttrace.dashboard import comparison, render_dashboard
-from contexttrace.integrations.langchain_stages import (
-    LangChainEvidence,
-    bind_langchain_qa,
-)
-from contexttrace.verify.schema import RAGTrace
+from contexttrace.faq_example import pipeline as _pipeline
 
 
-def _pipeline(change: str) -> RAGTrace:
-    question = "What is the Atlas return window?"
-    answer = "Atlas accepts returns within 30 days."
-    documents = []
-    for unit, q, a in (
-        ("eligibility", "Which items qualify?", "The item must be unused."),
-        ("window", question, answer),
-    ):
-        doc = {"id": unit, "page_content": f"{q}\n{a}", "metadata": {"chunk_id": unit}}
-        documents.append(bind_langchain_qa(doc, question=q, answer=a))
-
-    def compress(docs: list[dict]) -> list[dict]:
-        for doc in docs:
-            if change == "candidate" and doc["id"] == "eligibility":
-                doc["page_content"] = doc["page_content"].splitlines()[0]
-        return docs
-
-    recorder = LangChainEvidence(documents)
-    recorder.select("rerank", lambda docs: list(reversed(docs)))
-    selected = recorder.select("compression", compress)
-    return recorder.trace(
-        query=question,
-        answer=selected[0]["page_content"].splitlines()[1],
-        metadata={"case_id": "returns_faq", "revision": change},
-    )
+def _write_examples(folder: Path, outputs: dict[str, str]) -> None:
+    """Check every destination before writing. Never replace an edited file."""
+    pending = []
+    for name, content in outputs.items():
+        path = folder / name
+        parent = folder
+        for part in Path(name).parts[:-1]:
+            parent = parent / part
+            if parent.is_symlink() or (parent.exists() and not parent.is_dir()):
+                raise ValueError(f"Expected a local directory at {parent}.")
+        if path.is_symlink() or (
+            path.exists()
+            and (not path.is_file() or path.read_text(encoding="utf-8") != content)
+        ):
+            raise ValueError(
+                f"Keeping existing {path}. Run in a fresh directory to compare files."
+            )
+        if not path.exists():
+            pending.append((path, content))
+    for path, content in pending:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(content)
 
 
-def run_example(folder: Path) -> str:
+def _example():
     traces = {name: _pipeline(name) for name in ("baseline", "candidate", "fixed")}
     runs = [
         comparison(traces["baseline"], traces[key], title=title)
@@ -50,28 +46,67 @@ def run_example(folder: Path) -> str:
             ("fixed", "Restored answer"),
         )
     ]
+    return traces, runs
+
+
+def init_ci(folder: Path) -> str:
+    """Generate a runnable starter without executing any project code."""
+    traces, runs = _example()
+    reports = [run["report"] for run in runs]
+    if any(
+        r["status"] != status
+        or r["unknown"]
+        or r["requirements"]["assessed"] != 4
+        or r["requirements"]["retained"] != kept
+        for r, status, kept in zip(reports, ("block", "pass"), (3, 4))
+    ):
+        raise ValueError(
+            "The bundled regression or repair produced an unexpected result."
+        )
+    assets = files("contexttrace")
+    workflow = assets.joinpath("github.yml").read_text(encoding="utf-8")
+    outputs = {
+        "evals/contexttrace/baseline.json": json.dumps(
+            traces["baseline"].to_dict(), indent=2
+        )
+        + "\n",
+        "evals/contexttrace/capture.py": assets.joinpath("faq_example.py").read_text(
+            encoding="utf-8"
+        ),
+        ".github/workflows/contexttrace.yml": workflow.replace(
+            "__VERSION__", __version__
+        ),
+    }
+    _write_examples(folder, outputs)
+    return "\n".join(
+        [
+            "ContextTrace CI · synthetic FAQ · local strict checks",
+            "BLOCK  Truncated answer  3/4 kept   |   PASS  Repair  4/4 kept",
+            "",
+            "Review these three files before committing them:",
+            *[f"  {name}" for name in outputs],
+            "",
+            "1. Run the example from your repository root:",
+            "   python evals/contexttrace/capture.py --truncate --out .contexttrace/candidate.json",
+            "   contexttrace compare evals/contexttrace/baseline.json .contexttrace/candidate.json --ci --report-only",
+            "2. Remove --truncate and run both commands again. Expect PASS.",
+            "3. Review the synthetic baseline and workflow. The first PR adds the baseline.",
+            "   After merge, choose Run workflow. Future PRs compare against the base commit.",
+            "",
+            "CI starts in report-only mode. Replace the example with sanitized data and your selectors.",
+            "Keep private traces out of Git. See https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md",
+        ]
+    )
+
+
+def run_example(folder: Path) -> str:
+    traces, runs = _example()
     outputs = {
         f"{name}.json": json.dumps(trace.to_dict(), indent=2) + "\n"
         for name, trace in traces.items()
     }
     outputs["review.html"] = render_dashboard(runs, demo=True)
-    folder.mkdir(parents=True, exist_ok=True)
-    pending = []
-    for name, content in outputs.items():
-        path = folder / name
-        if path.is_symlink() or (
-            path.exists()
-            and (not path.is_file() or path.read_bytes() != content.encode("utf-8"))
-        ):
-            raise ValueError(
-                f"Keeping existing {path}. Choose a fresh directory with --out."
-            )
-        if not path.exists():
-            pending.append((path, content))
-    for path, content in pending:
-        with path.open("x", encoding="utf-8", newline="\n") as stream:
-            stream.write(content)
-
+    _write_examples(folder, outputs)
     lines = ["Atlas FAQ · synthetic data", ""]
     for run in runs:
         report = run["report"]
