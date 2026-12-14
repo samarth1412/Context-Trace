@@ -12,7 +12,7 @@ ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
 query through retrieved context, answer claims, citations, verdicts, root cause,
 repair guidance, and CI regression tests.
 
-## Explore a regression · 1.6.0 development preview
+## Explore a regression · 1.6.0rc1
 
 The Atlas assistant still scores 100% on answer support. One clause about
 return eligibility disappears during compression. Follow its path in the
@@ -20,22 +20,32 @@ dashboard, inspect the text and open the repaired run.
 
 [![A missing answer highlighted in the ContextTrace evidence flow](docs/demo/preview.png)](docs/demo/index.html)
 
-**[Open the offline demo](docs/demo/index.html)** ·
+**[Watch the 30-second walkthrough](docs/assets/demos/atlas-walkthrough.mp4)** ·
+[Open the offline product tour](docs/index.html) ·
 [Read the engineering case study](docs/evidence-case-study.md) ·
-[Prepare a reviewer kit](docs/dashboard.md#run-an-independent-trial)
+[Release notes](release/v1.6.0rc1.md)
 
-Open `docs/demo/index.html` from a local checkout, or generate a standalone
-file from the Python package.
+Open `docs/index.html` locally. To run the example from this checkout, use
+a fresh Python environment. The release candidate is local.
 
 ```bash
 python -m pip install ./packages/contexttrace
-contexttrace dashboard --demo --out demo.html
+contexttrace quickstart
 ```
 
+The command creates three portable traces and an interactive review. Replay
+the printed checks to see the regression exit 1 and the repair exit 0.
+Use `contexttrace dashboard --demo --out demo.html` for the full explorer.
 Seven synthetic runs cover a lost answer, a removed document, a capture gap,
 a paraphrase, a reversed condition, split evidence and a repair. For private
 traces, run `contexttrace dashboard baseline.json candidate.json --out review.html`.
 The HTML contains original evidence. Share only the redacted JSON export.
+
+The [public formatter replay](benchmarks/real_world_rag/prompt-results.md)
+tested 120 controlled comparisons on six saved inputs. All 48 losses also
+lowered answer support. The staged check located 32 at an observed step and
+reported 16 across a capture gap. [Prepare a separate reviewer kit](docs/dashboard.md#run-an-independent-trial)
+to collect voluntary usability feedback.
 
 ### Earlier walkthrough
 
@@ -56,10 +66,10 @@ the failure likely happened, and how to keep it from coming back. It is not a
 hosted dashboard. Traces, reports, judge cache, and SQLite state stay local by
 default.
 
-Latest release: **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
+This candidate builds on **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
 tested on Python 3.10 through 3.13.
 
-## Find the step that dropped a condition · 1.5.0 development preview
+## Find the step that dropped a condition
 
 The LangChain demo runs the same question through ranking and compression.
 The answer stays supported in each case. The check shows where the evidence changed.
@@ -79,7 +89,7 @@ python examples/langchain_stages/run.py
 [Instrument your selector](docs/stage-evidence.md) · [Inspect the 60-pair pilot](benchmarks/stage_evidence/README.md)
 · [Run the demo](examples/langchain_stages/run.py)
 
-## Evidence Regression CI · 1.4.0 development preview
+## Evidence Regression CI
 
 A developer shortens a returns policy to one sentence. The answer still
 quotes the 30-day window, but the **unused item** condition disappears.
@@ -116,7 +126,7 @@ contexttrace compare baseline.json candidate.json --ci --show-ids
 
 ## Privacy and replay fixes · 1.3.1
 
-On the development branch, an answer can keep a perfect support score and
+An answer can keep a perfect support score and
 still fail a regression check when a selector drops a required condition.
 Diagnosis, QA, repair, comparison and endpoint suites use the same captured
 evidence. SDK logging with `log_chunk_text=False` also omits parent text and

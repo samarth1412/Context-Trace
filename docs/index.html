@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>ContextTrace · Evidence checks for RAG pipelines</title>
+    <meta
+      name="description"
+      content="Follow required evidence through reranking and compression, find what changed, and run a regression check in CI."
+    />
+    <style>
+      :root {
+        --ink: #171827;
+        --muted: #565e73;
+        --violet: #5940de;
+        --line: #e2e3ee;
+        --paper: #fafaff;
+        font:
+          16px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      pre {
+        margin: 0;
+      }
+      body {
+        background: white;
+      }
+      button,
+      a {
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      button {
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+      a:hover,
+      button:hover {
+        color: var(--violet);
+      }
+      :focus-visible {
+        outline: 3px solid #876fff;
+        outline-offset: 4px;
+      }
+      svg {
+        display: block;
+        flex: none;
+      }
+      .wrap {
+        width: min(1180px, 90%);
+        margin: auto;
+      }
+      .bar,
+      nav,
+      .brand,
+      .cta,
+      .badge,
+      .top,
+      .actions,
+      .metrics,
+      footer,
+      .links,
+      .tabbar,
+      .terminal header,
+      .stat {
+        display: flex;
+        align-items: center;
+      }
+      .bar,
+      .top,
+      .terminal header,
+      footer {
+        justify-content: space-between;
+      }
+      .bar {
+        height: 78px;
+      }
+      .brand {
+        font-size: 22px;
+        font-weight: 720;
+        letter-spacing: -0.85px;
+        gap: 9px;
+      }
+      nav {
+        gap: 34px;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 550;
+      }
+      .cta {
+        border-radius: 10px;
+        gap: 10px;
+        padding: 14px 21px;
+        font-weight: 600;
+        line-height: 22px;
+        justify-content: center;
+        transition: background 0.2s;
+      }
+      .primary {
+        background: var(--violet);
+        color: white;
+        box-shadow:
+          inset 0 1px 0 #ffffff53,
+          0 5px 11px #4c31db27;
+        border: 1px solid #4f36ce;
+      }
+      .primary:hover {
+        background: #452dbf;
+        color: white;
+      }
+      .secondary {
+        background: white;
+        box-shadow: 0 2px 4px #21164d08;
+        border: 1px solid #d8dbe6;
+      }
+      .secondary:hover {
+        border-color: #afa1fa;
+      }
+      .bar .cta {
+        padding: 9px 15px;
+        font-size: 14px;
+      }
+      .hero {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border-block: 1px solid var(--line);
+        background: linear-gradient(115deg, #fff 21%, #f7f6ff 88%);
+      }
+      .hero:before,
+      .hero:after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+      }
+      .hero:before {
+        background: radial-gradient(ellipse 44% 76% at 80% 58%, #cfc4ff9c, transparent);
+      }
+      .hero:after {
+        background: radial-gradient(#8f7ce866 0.85px, transparent 1px) 0 0/17px 17px;
+        mask-image: linear-gradient(90deg, transparent 32%, #000 85%, #000);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 0.91fr 1.09fr;
+        align-items: center;
+        gap: 5%;
+      }
+      .hero .split {
+        padding-block: clamp(70px, 7vw, 108px);
+      }
+      .eyebrow,
+      .mono,
+      code,
+      pre {
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      }
+      .eyebrow {
+        color: #5940d6;
+        letter-spacing: 1.45px;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      .eyebrow:before {
+        content: "";
+        height: 2px;
+        width: 28px;
+        background: #745af2;
+      }
+      h1 {
+        font-size: clamp(50px, 5.1vw, 71px);
+        letter-spacing: -0.05em;
+        line-height: 1.055;
+        margin: 22px 0 24px;
+        font-weight: 700;
+      }
+      h1 em {
+        color: var(--violet);
+        font-style: normal;
+      }
+      .lead {
+        font-size: clamp(17px, 1.34vw, 19px);
+        max-width: 455px;
+        line-height: 1.58;
+        letter-spacing: -0.22px;
+        color: var(--muted);
+      }
+      .actions {
+        margin: 31px 0 20px;
+        gap: 12px;
+      }
+      .hint {
+        font-size: 13px;
+        display: flex;
+        gap: 7px;
+        color: var(--muted);
+        align-items: center;
+      }
+      .panel {
+        --alert: #bf364b;
+        --soft: #fff1f2;
+        --focus: #e95b6d;
+        min-width: 0;
+        background: #fff;
+        border: 1px solid #dcdbea;
+        border-radius: 20px;
+        box-shadow:
+          0 32px 55px -25px #4327a735,
+          0 8px 22px -10px #37278326,
+          0 0 0 6px #ffffff70;
+      }
+      .panel.fixed {
+        --alert: #08785b;
+        --soft: #e7f9f1;
+        --focus: #14a579;
+      }
+      .top {
+        padding: 19px 23px;
+        border-bottom: 1px solid var(--line);
+        gap: 12px;
+      }
+      .top h2 {
+        font-size: 17px;
+        letter-spacing: -0.4px;
+      }
+      .tabbar {
+        padding: 4px;
+        border-radius: 9px;
+        background: #f0f1f7;
+        gap: 2px;
+      }
+      .tabbar button {
+        padding: 6px 13px;
+        border-radius: 6px;
+        font-size: 13px;
+        line-height: 1.35;
+        font-weight: 550;
+        color: var(--muted);
+      }
+      .tabbar button[aria-pressed="true"] {
+        background: #fff;
+        color: var(--violet);
+        box-shadow: 0 1px 4px #1e214828;
+      }
+      .metrics {
+        padding: 22px 26px 10px;
+        gap: 26px;
+      }
+      .metric {
+        display: grid;
+        gap: 2px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .metric b {
+        font-size: 26px;
+        line-height: 1.25;
+        letter-spacing: -1px;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .metric + .metric {
+        border-left: 1px solid var(--line);
+        padding-left: 26px;
+      }
+      .badge {
+        margin-left: auto;
+        border-radius: 8px;
+        padding: 6px 11px;
+        gap: 7px;
+        color: var(--alert);
+        background: var(--soft);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .badge:before {
+        content: "";
+        background: currentColor;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+      }
+      .flow {
+        width: 100%;
+        padding: 6px 18px 10px;
+      }
+      .flow text {
+        fill: #515973;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .flow .axis {
+        font-size: 13px;
+        font-weight: 600;
+        fill: #545b71;
+      }
+      .rail {
+        stroke: #d7d7e9;
+        stroke-dasharray: 3 4;
+      }
+      .track {
+        fill: none;
+        stroke: #9988fc;
+        stroke-width: 11;
+        stroke-linecap: round;
+        opacity: 0.55;
+      }
+      .track.dim {
+        stroke: #a9b3d5;
+      }
+      .focus {
+        stroke: #6648ef;
+        opacity: 1;
+      }
+      .lost {
+        stroke: var(--focus);
+        stroke-dasharray: 8 14;
+        stroke-width: 8;
+        opacity: 1;
+      }
+      .fixed .lost {
+        stroke-dasharray: none;
+        stroke-width: 11;
+      }
+      .node {
+        fill: white;
+        stroke: #9f90ea;
+        stroke-width: 3;
+      }
+      .endpoint {
+        fill: var(--focus);
+      }
+      .diff {
+        margin: 0 23px 23px;
+        border-radius: 10px;
+        background: var(--soft);
+        color: var(--alert);
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 15px 18px;
+        font-size: 15px;
+      }
+      .diff strong {
+        font-size: 13px;
+        display: block;
+        margin-bottom: 2px;
+      }
+      .diff span {
+        color: var(--ink);
+      }
+      .panel:not(.fixed) .diff span {
+        text-decoration: line-through var(--focus) 1.5px;
+      }
+      .fixed .brokenOnly,
+      .panel:not(.fixed) .fixedOnly {
+        display: none;
+      }
+      .band {
+        padding: 82px 0;
+      }
+      h2 {
+        font-size: clamp(34px, 3.2vw, 47px);
+        line-height: 1.12;
+        letter-spacing: -0.04em;
+      }
+      .band h2 {
+        margin: 17px 0;
+      }
+      .band p {
+        max-width: 475px;
+        color: var(--muted);
+        font-size: 17px;
+      }
+      .terminal {
+        min-width: 0;
+        background: #191a2b;
+        color: #f3f3ff;
+        border-radius: 17px;
+        box-shadow: 0 13px 30px -16px #1b1c3c55;
+      }
+      .terminal header {
+        border-bottom: 1px solid #39394b;
+        padding: 15px 23px;
+      }
+      .terminal .tabbar {
+        background: #2b2c40;
+      }
+      .terminal .tabbar button {
+        color: #c7c8dc;
+      }
+      .terminal button[aria-pressed="true"] {
+        color: white;
+        background: #4a4a64;
+      }
+      .terminal header > button {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+        color: #e1ddff;
+      }
+      pre {
+        padding: 25px;
+        overflow: auto;
+        font-size: clamp(12px, 1.04vw, 14px);
+        line-height: 1.8;
+      }
+      .terminal small {
+        display: block;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #bec2d7;
+        border-top: 1px solid #39394b;
+        padding: 16px 25px;
+      }
+      .mono {
+        font-size: 13px;
+      }
+      .out {
+        padding: 0 25px 24px;
+        line-height: 1.9;
+        color: #dbdced;
+      }
+      .out i {
+        color: #ffa4a8;
+        font-style: normal;
+      }
+      .out i:last-of-type {
+        color: #78e2c0;
+      }
+      .study {
+        background: var(--paper);
+        border-block: 1px solid var(--line);
+      }
+      .study .split {
+        align-items: start;
+      }
+      .results {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .stat {
+        gap: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #dcdfea;
+      }
+      .stat b {
+        font-size: 33px;
+        line-height: 1.2;
+        letter-spacing: -1.5px;
+        color: var(--violet);
+        font-variant-numeric: tabular-nums;
+      }
+      .stat span {
+        font-weight: 550;
+      }
+      .results p {
+        font-size: 15px;
+        max-width: none;
+      }
+      .study a,
+      .textlink {
+        display: inline-flex;
+        color: var(--violet);
+        font-weight: 600;
+        font-size: 15px;
+        margin-top: 21px;
+        align-items: center;
+        gap: 8px;
+      }
+      .study a:hover,
+      .textlink:hover {
+        text-decoration: underline;
+      }
+      details {
+        font-size: 15px;
+        color: var(--muted);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      details p {
+        padding-top: 12px;
+      }
+      footer {
+        padding: 32px 0;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      footer .brand {
+        font-size: 17px;
+      }
+      footer small,
+      .links {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .links {
+        gap: 18px;
+      }
+      @media (max-width: 1080px) {
+        .wrap {
+          width: 92%;
+        }
+        .split {
+          gap: 3%;
+        }
+        .metrics {
+          gap: 15px;
+          padding-inline: 20px;
+        }
+        .metric + .metric {
+          padding-left: 15px;
+        }
+        .top {
+          padding: 16px 19px;
+        }
+        .diff {
+          margin: 0 18px 18px;
+        }
+        .cta {
+          padding: 13px 16px;
+        }
+      }
+      @media (max-width: 910px) {
+        .wrap {
+          width: min(650px, 90%);
+        }
+        .split {
+          grid-template-columns: 1fr;
+          gap: 38px;
+        }
+        nav {
+          display: none;
+        }
+        .hero .split,
+        .band {
+          padding-block: 56px;
+        }
+        .hero:after {
+          mask-image: linear-gradient(transparent 33%, black);
+        }
+        .hero:before {
+          background: radial-gradient(ellipse 80% 47% at 63% 80%, #cfc4ff9c, transparent);
+        }
+        h1 {
+          font-size: clamp(44px, 8.5vw, 64px);
+          margin: 16px 0 20px;
+        }
+        h1 br:first-of-type {
+          display: none;
+        }
+        h1 em {
+          white-space: nowrap;
+        }
+        .lead,
+        .band p {
+          max-width: 580px;
+        }
+        .actions {
+          margin: 25px 0 15px;
+        }
+      }
+      @media (max-width: 560px) {
+        .bar {
+          height: 64px;
+        }
+        .brand {
+          font-size: 19px;
+          gap: 6px;
+        }
+        .brand svg {
+          width: 27px;
+        }
+        .bar .cta {
+          font-size: 13px;
+          padding: 7px 11px;
+          gap: 6px;
+        }
+        .bar .cta svg {
+          width: 14px;
+        }
+        .hero .split {
+          padding-block: 40px 46px;
+          gap: 34px;
+        }
+        .eyebrow {
+          font-size: 10.5px;
+        }
+        h1 {
+          font-size: clamp(37px, 10.9vw, 54px);
+        }
+        h1 br:first-of-type {
+          display: block;
+        }
+        .lead,
+        .band p {
+          font-size: 16px;
+        }
+        .actions {
+          gap: 9px;
+        }
+        .actions .cta {
+          font-size: 14px;
+          padding: 12px 15px;
+          gap: 8px;
+        }
+        .top {
+          padding: 13px;
+          gap: 6px;
+        }
+        .top h2 {
+          font-size: 15px;
+        }
+        .tabbar button {
+          padding: 5px 8px;
+          font-size: 12px;
+        }
+        .metrics {
+          gap: 11px;
+          padding: 15px 14px 8px;
+        }
+        .metric {
+          font-size: 11px;
+        }
+        .metric b {
+          font-size: 21px;
+        }
+        .metric + .metric {
+          padding-left: 11px;
+        }
+        .badge {
+          font-size: 11px;
+          padding: 5px 7px;
+          gap: 5px;
+        }
+        .flow {
+          padding: 5px 8px 12px;
+        }
+        .flow text,
+        .flow .axis {
+          font-size: 18px;
+        }
+        .diff {
+          padding: 11px 12px;
+          gap: 9px;
+          font-size: 13px;
+          margin: 0 12px 12px;
+        }
+        .diff strong {
+          font-size: 12px;
+        }
+        .diff svg {
+          width: 18px;
+        }
+        .hint {
+          font-size: 12px;
+        }
+        .band {
+          padding-block: 45px;
+        }
+        .band .split {
+          gap: 25px;
+        }
+        .terminal header {
+          padding: 12px 14px;
+        }
+        pre {
+          padding: 17px 14px;
+        }
+        .out {
+          padding: 0 14px 15px;
+          font-size: 12px;
+        }
+        .terminal small {
+          padding: 14px;
+        }
+        .links {
+          width: 100%;
+        }
+        footer {
+          gap: 9px;
+        }
+      }
+      @media (max-width: 365px) {
+        .cta svg,
+        .badge:before,
+        .diff svg {
+          display: none;
+        }
+        .actions .cta {
+          font-size: 13px;
+          padding: 11px;
+        }
+        .brand {
+          font-size: 17px;
+        }
+        .metric {
+          font-size: 10px;
+        }
+        .metrics {
+          gap: 7px;
+        }
+        .metric + .metric {
+          padding-left: 7px;
+        }
+        .top h2 {
+          font-size: 14px;
+        }
+        .tabbar button {
+          padding-inline: 6px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+        .panel:not(.fixed) .lost {
+          animation: flow 1.4s linear 2;
+        }
+        @keyframes flow {
+          to {
+            stroke-dashoffset: -44;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body id="top">
+    <header class="bar wrap">
+      <a class="brand" href="#top"
+        ><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed" />
+          <path d="m4 18 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round" />
+          <path d="m4 25 14 8 14-8" stroke="#9484fc" stroke-width="4" stroke-linejoin="round" /></svg
+        >ContextTrace</a
+      >
+      <nav aria-label="Page sections">
+        <a href="#trace">Evidence flow</a><a href="#quickstart">Quickstart</a
+        ><a href="#validation">Validation</a>
+      </nav>
+      <a class="cta secondary" href="demo/START-HERE.html"
+        >Reviewer trial
+        <svg height="17" width="17" viewBox="0 0 20 20" aria-hidden="true">
+          <path
+            d="M5 15 15 5M5 5h10v10"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          /></svg
+      ></a>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="wrap split">
+          <div>
+            <div class="eyebrow">RAG regression testing</div>
+            <h1>Catch what your <br />RAG pipeline <br /><em>leaves out.</em></h1>
+            <p class="lead">
+              An answer can score 100% while a required clause disappears. Trace it through reranking and
+              compression, then catch the regression in CI.
+            </p>
+            <div class="actions">
+              <a href="demo/index.html" class="cta primary" id="open"
+                >Open live demo
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 12h16m-6-6 6 6-6 6" /></svg
+              ></a>
+              <a href="assets/demos/atlas-walkthrough.mp4" class="cta secondary" id="watch"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 4 13 8-13 8Z" /></svg
+                >Watch 30s</a
+              >
+            </div>
+            <p class="hint">
+              <svg
+                height="15"
+                width="15"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+              >
+                <rect x="4" y="10" width="16" height="12" rx="3" />
+                <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3" /></svg
+              >Runs offline · No account or API key required
+            </p>
+          </div>
+          <section class="panel" id="trace" aria-label="Synthetic Atlas returns example">
+            <div class="top">
+              <h2>Evidence flow</h2>
+              <div class="tabbar" aria-label="Compare runs" role="group">
+                <button id="before" aria-pressed="true">Regression</button
+                ><button id="after" aria-pressed="false">Repair</button>
+              </div>
+            </div>
+            <div class="metrics" aria-live="polite">
+              <div class="metric">Answer support<b>100%</b></div>
+              <div class="metric">Evidence kept<b id="retention">3 / 4</b></div>
+              <div class="badge" id="verdict">Blocked</div>
+            </div>
+            <svg
+              class="flow"
+              viewBox="0 0 560 214"
+              role="img"
+              aria-label="Four requirements survive reranking. Follow the highlighted eligibility clause through compression."
+            >
+              <g text-anchor="middle">
+                <text class="axis" x="156" y="25">Source</text>
+                <text class="axis" x="334" y="25">Rerank</text>
+                <text class="axis" x="495" y="25">Compression</text>
+              </g>
+              <path class="rail" d="M156 39v163M334 39v163M495 39v163" />
+              <text x="10" y="66">Eligibility</text>
+              <text x="10" y="103" style="fill: #5940de; font-weight: 650">Condition</text>
+              <text x="10" y="154">Return policy</text>
+              <text x="10" y="191">Time limit</text>
+              <path class="track dim" d="M156 149C243 149 248 61 334 61H495" />
+              <path class="track" d="M156 186C243 186 248 98 334 98H495" />
+              <path class="track dim" d="M156 61C243 61 248 149 334 149H495" />
+              <path d="M156 98C243 98 248 186 334 186" stroke="white" stroke-width="17" fill="none" />
+              <path class="track focus" d="M156 98C243 98 248 186 334 186" />
+              <path class="track lost" d="M334 186H495" />
+              <g class="node">
+                <circle cx="156" cy="61" r="6" />
+                <circle cx="156" cy="149" r="6" />
+                <circle cx="156" cy="186" r="6" />
+                <circle cx="334" cy="61" r="6" />
+                <circle cx="334" cy="98" r="6" />
+                <circle cx="334" cy="149" r="6" />
+                <circle cx="495" cy="61" r="6" />
+                <circle cx="495" cy="98" r="6" />
+                <circle cx="495" cy="149" r="6" />
+                <circle cx="156" cy="98" r="8" stroke="#6648ef" stroke-width="5" />
+                <circle cx="334" cy="186" r="8" stroke="#6648ef" stroke-width="5" />
+              </g>
+              <circle class="endpoint" cx="495" cy="186" r="14" />
+              <g stroke="white" fill="none" stroke-linecap="round" stroke-width="2.8">
+                <path class="brokenOnly" d="m490 181 10 10m0-10-10 10" />
+                <path class="fixedOnly" d="m489 186 4 4 8-9" />
+              </g>
+            </svg>
+            <div class="diff" aria-live="polite">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" height="18" width="18" rx="5" />
+                <path d="M8 12h8" />
+                <path class="fixedOnly" d="M12 8v8" />
+              </svg>
+              <div>
+                <strong id="explain">Dropped during compression</strong><span>The item must be unused.</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section class="band" id="quickstart">
+        <div class="split wrap">
+          <div>
+            <div class="eyebrow">Quickstart</div>
+            <h2>Reproduce the failure.<br />Verify the fix.</h2>
+            <p>
+              From the release checkout, run the example in a fresh Python environment. Open the printed link
+              to inspect the three traces and replay both CI checks.
+            </p>
+            <a class="textlink" href="demo/index.html">Explore all seven synthetic runs →</a>
+          </div>
+          <div class="terminal">
+            <header>
+              <div class="tabbar" role="group" aria-label="Code examples">
+                <button aria-pressed="true" id="cli">Terminal</button
+                ><button aria-pressed="false" id="async">LangChain</button>
+              </div>
+              <button id="copy">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <rect x="8" y="8" width="13" height="13" rx="3" />
+                  <path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" /></svg
+                ><span aria-live="polite">Copy</span>
+              </button>
+            </header>
+            <div id="commands">
+              <pre tabindex="0"><code>python -m pip install ./packages/contexttrace
+contexttrace quickstart</code></pre>
+              <div class="mono out">
+                <i>BLOCK</i> &nbsp;Truncated answer &nbsp; 3/4 kept<br /><i>PASS</i> &nbsp; Restored answer
+                &nbsp; &nbsp;4/4 kept
+              </div>
+              <small>Python 3.10+ · Base SDK · Synthetic Atlas returns policy</small>
+            </div>
+            <div id="snippet" hidden>
+              <pre tabindex="0"><code>from contexttrace import LangChainEvidence, bind_langchain_qa
+
+async def capture(rows, query, ranker, compressor, generate):
+    docs = [bind_langchain_qa(doc, question=q, answer=a)
+            for doc, q, a in rows]
+    run = LangChainEvidence(docs)
+    await run.aselect("rerank", ranker)
+    selected = await run.aselect("compression", compressor)
+    return run.trace(query=query, answer=await generate(selected))</code></pre>
+              <small
+                >Use the LangChain extra. Supply document, question and answer triples with stable IDs and
+                your own async selectors.</small
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="study band" id="validation">
+        <div class="split wrap">
+          <div>
+            <div class="eyebrow">Validation</div>
+            <h2>Same prompt.<br />Two ways to lose a clause.</h2>
+            <p>
+              We ran six saved retrieval outputs through two public RAG formatters. Cutting a prompt at
+              different steps produced the same final text. Could the trace tell us where the cut happened?
+            </p>
+            <a href="demo/START-HERE.html">Try the five-minute reviewer exercise →</a>
+          </div>
+          <div class="results">
+            <div class="stat"><b>32</b><span>losses located at the correct step</span></div>
+            <div class="stat"><b>16</b><span>losses narrowed to an interval across a capture gap</span></div>
+            <div class="stat"><b>72</b><span>comparisons kept the required clause</span></div>
+            <p>
+              Answer support also fell in all 48 loss cases. The replay tested localization on controlled
+              cuts. It used repeated inputs and no live customers.
+            </p>
+            <details>
+              <summary>How we ran the 120 comparisons</summary>
+              <p>
+                We used the prompt formatters from localRAG and Ollama and HuggingFace RAG Engine. For each
+                formatted input we chose one required span and held the original answer constant. We compared
+                an unchanged run and three character limits at budgeting, at assembly and with budgeting
+                hidden. We checked each span against the expected text prefix.
+              </p>
+              <p>
+                Of the 72 retained cases, 40 passed. The rest blocked because of lower claim quality (12), a
+                gap in capture (14) or both (6). This maintainer-run experiment used existing retrieval
+                outputs from three public projects.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top">ContextTrace</a><small>Built by Samarth Vinayaka · 1.6.0rc1</small>
+      <div class="links"><a href="#quickstart">Quickstart</a><a href="demo/index.html">Dashboard ↗</a></div>
+    </footer>
+    <script>
+      "use strict";
+      const byId = (id) => document.getElementById(id);
+      function toggle(left, right, update) {
+        [left, right].forEach((id, i) => {
+          byId(id).onclick = () => {
+            byId(left).setAttribute("aria-pressed", String(i === 0));
+            byId(right).setAttribute("aria-pressed", String(i === 1));
+            update(i === 1);
+          };
+        });
+      }
+      toggle("before", "after", (fixed) => {
+        byId("trace").classList.toggle("fixed", fixed);
+        byId("retention").textContent = fixed ? "4 / 4" : "3 / 4";
+        byId("verdict").textContent = fixed ? "Passed" : "Blocked";
+        byId("explain").textContent = fixed ? "Restored after compression" : "Dropped during compression";
+      });
+      const label = byId("copy").querySelector("span");
+      toggle("cli", "async", (asyncMode) => {
+        byId("commands").hidden = asyncMode;
+        byId("snippet").hidden = !asyncMode;
+        label.textContent = "Copy";
+      });
+      byId("copy").onclick = async () => {
+        const code = document.querySelector(".terminal div:not([hidden]) > pre code");
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          label.textContent = "Copied";
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          label.textContent = "Selected";
+        }
+      };
+    </script>
+  </body>
+</html>

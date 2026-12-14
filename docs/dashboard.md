@@ -1,6 +1,6 @@
 # Review an evidence regression
 
-ContextTrace 1.6.0.dev0 adds an offline dashboard for comparing a reviewed
+ContextTrace 1.6.0rc1 includes an offline dashboard for comparing a reviewed
 trace with regenerated candidates. The browser can open a single HTML file.
 The seven bundled runs come from the [Atlas FAQ selectors](../examples/langchain_stages/run.py).
 
@@ -83,6 +83,10 @@ python scripts/build_trial_kit.py
 ```
 
 The archive at `out/ContextTrace-review-kit.zip` contains exactly two files.
+For a product tour, extract `out/ContextTrace-showcase.zip` and open
+`index.html`. That separate archive adds the landing page, a 30-second
+walkthrough and captions. Use the reviewer kit for trials so the walkthrough
+doesn't give away the task.
 The builder uses a fixed list of synthetic resources and checks that the
 packaged dashboard matches the demo. It never packages your private reports.
 To regenerate recorded scores, use `python scripts/build_evidence_demo.py --model "$CONTEXTTRACE_NLI_MODEL_PATH"`
@@ -95,6 +99,25 @@ stage they selected. The elapsed value measures time until they opened the
 feedback form. It includes reading time and interruptions. The interface shows
 the tool's verdict, so this is a usability exercise. Measure independent
 diagnostic accuracy or speed in a separate blinded evaluation.
+
+### Summarize returned reviews locally
+
+Create one anonymous subfolder per volunteer under `.contexttrace/reviews/`
+and put that person's downloaded JSON files there. Keep notes and responses
+out of version control. Do not put your own test downloads in this folder.
+
+```bash
+mkdir -p .contexttrace/reviews
+python scripts/summarize_reviews.py .contexttrace/reviews
+```
+
+The tool counts complete and partial response sets for runs 01, 03 and 04.
+It ignores repeated choices for the same run within a folder and rejects
+conflicting choices or private comparisons. A disagreement means a reviewer
+picked a different decision from the displayed one. `Unsure` is counted
+separately and a warning corresponds to `Request review`. The output excludes
+paths, notes and timings. Folder counts cannot authenticate independent users.
+Use the original notes privately to investigate friction.
 
 For browser regression testing, install Playwright and Chrome, then run
 `python scripts/check_dashboard.py`. It exercises the demo offline at four
