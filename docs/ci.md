@@ -1,5 +1,11 @@
 # Evidence Regression CI
 
+Use the [offline dashboard](dashboard.md) to review the same decision
+locally. In the 1.6.0 development build, `compare --ci --semantic-model PATH`
+adds optional bidirectional FAQ review. Strict gates remain the default.
+Only `--allow-paraphrases` can turn a qualifying mismatch into a warning.
+Use private traces only on trusted machines.
+
 For 1.5.0 development builds, [stage capture](stage-evidence.md) distinguishes
 a confirmed source removal from an unobserved step. Pin an action revision
 that includes the staged reader when comparing these traces.

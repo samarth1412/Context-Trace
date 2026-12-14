@@ -12,6 +12,33 @@ ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
 query through retrieved context, answer claims, citations, verdicts, root cause,
 repair guidance, and CI regression tests.
 
+## Explore a regression · 1.6.0 development preview
+
+The Atlas assistant still scores 100% on answer support. One clause about
+return eligibility disappears during compression. Follow its path in the
+dashboard, inspect the text and open the repaired run.
+
+[![A missing answer highlighted in the ContextTrace evidence flow](docs/demo/preview.png)](docs/demo/index.html)
+
+**[Open the offline demo](docs/demo/index.html)** ·
+[Read the engineering case study](docs/evidence-case-study.md) ·
+[Prepare a reviewer kit](docs/dashboard.md#run-an-independent-trial)
+
+Open `docs/demo/index.html` from a local checkout, or generate a standalone
+file from the Python package.
+
+```bash
+python -m pip install ./packages/contexttrace
+contexttrace dashboard --demo --out demo.html
+```
+
+Seven synthetic runs cover a lost answer, a removed document, a capture gap,
+a paraphrase, a reversed condition, split evidence and a repair. For private
+traces, run `contexttrace dashboard baseline.json candidate.json --out review.html`.
+The HTML contains original evidence. Share only the redacted JSON export.
+
+### Earlier walkthrough
+
 [![Watch the 32-second ContextTrace demo: inspect an answer, check its source, and prevent regressions](docs/assets/demos/contexttrace-poster.png)](https://github.com/user-attachments/assets/304681e1-2e00-45cb-afd0-0c27c6400cce)
 
 **[Watch the 32-second demo](https://github.com/user-attachments/assets/304681e1-2e00-45cb-afd0-0c27c6400cce)**
