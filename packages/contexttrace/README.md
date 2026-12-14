@@ -23,6 +23,25 @@ pip install contexttrace
 contexttrace init
 ```
 
+## Interactive comparison · 1.6.0 development preview
+
+Open a self-contained dashboard in your browser. Select a path to see
+the reviewed source, the selected text and the first observed loss.
+
+```bash
+contexttrace dashboard --demo --out demo.html
+contexttrace dashboard baseline.json candidate.json fixed.json --out review.html
+```
+
+The bundled example works offline without keys or model weights. A report
+generated from your own traces embeds private source and answer text. Use
+**Export JSON** for a redacted comparison.
+
+To review isolated FAQ rewrites with the pinned local model, add
+`--semantic-model PATH` to `compare --ci`. The default gate stays strict.
+`--allow-paraphrases` can downgrade a likely equivalent rewrite to a
+warning. See the repository's dashboard guide for eligibility and limitations.
+
 ## Stage capture · 1.5.0 development preview
 
 Use the `langchain` extra for the [two-stage example](https://github.com/samarth1412/Context-Trace/blob/main/examples/langchain_stages/run.py).

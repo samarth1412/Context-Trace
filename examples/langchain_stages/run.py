@@ -15,7 +15,7 @@ FAQ = [
     ("eligibility", "Which items qualify?", "The item must be unused.", 0.8),
     ("window", "What is the Atlas return window?", "Atlas accepts returns within 30 days.", 0.9),
 ]
-SCENARIOS = ("fixed", "truncate", "drop", "gap", "split")
+SCENARIOS = ("fixed", "truncate", "drop", "gap", "split", "paraphrase", "reversal")
 
 
 def rank(documents, limit):
@@ -26,6 +26,9 @@ def compress(documents, scenario):
     for doc in documents:
         if doc.id == "eligibility" and scenario in ("truncate", "gap"):
             yield doc.model_copy(update={"page_content": doc.page_content.splitlines()[0]})
+        elif doc.id == "eligibility" and scenario in ("paraphrase", "reversal"):
+            answer = "Only unused items qualify." if scenario == "paraphrase" else "The item must be used."
+            yield doc.model_copy(update={"page_content": doc.page_content.splitlines()[0] + "\n" + answer})
         elif scenario == "split":
             for index, line in enumerate(doc.page_content.splitlines()):
                 yield doc.model_copy(update={"id": f"{doc.id}_{index}", "page_content": line})

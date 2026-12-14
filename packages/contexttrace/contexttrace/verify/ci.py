@@ -11,6 +11,7 @@ from typing import Any
 from contexttrace.contracts import EVIDENCE_CHECK_SCHEMA_VERSION
 from contexttrace.evidence_integrity import INTEGRITY_FIXES, SELECTED_TEXT_NOT_IN_SOURCE
 from contexttrace.verify.compare import compare_failures, compare_trace_files
+from contexttrace.verify.preservation import Classifier, local_classifier, review_preservation
 
 DEFAULT_GATES = ("any_regression", "unknown_integrity")
 REASONS = {
@@ -35,9 +36,21 @@ def compare_for_ci(
     fail_on: tuple[str, ...] = (),
     report_only: bool = False,
     show_ids: bool = False,
+    classifier: Classifier | None = None,
+    allow_paraphrases: bool = False,
 ) -> dict[str, Any]:
     """Run the local verifier. Never pass raw snapshots to the renderer."""
     result = compare_trace_files(baseline_path, candidate_path, require_integrity=True)
+    return project_ci(result, fail_on=fail_on, report_only=report_only, show_ids=show_ids,
+                      classifier=classifier, allow_paraphrases=allow_paraphrases)
+
+
+def project_ci(
+    result: dict[str, Any], *, fail_on: tuple[str, ...] = (), report_only: bool = False,
+    show_ids: bool = False, classifier: Classifier | None = None, allow_paraphrases: bool = False,
+) -> dict[str, Any]:
+    if allow_paraphrases and (classifier is None or fail_on):
+        raise ValueError("Paraphrase allowances require local review and the default gates.")
     summary = result["summary"]
     if not all(0 <= summary[key] <= 1 for key in ("support_rate_before", "support_rate_after")):
         raise ValueError("Invalid support rate.")
@@ -74,7 +87,7 @@ def compare_for_ci(
         code = "incomplete_capture" if requirements["expected"] else "no_requirements"
         findings.append({"change": "unknown", "code": code})
     warning = bool(diff["unknown"] or diff["current_issues"] or summary["regression"] or failures)
-    return {
+    report: dict[str, Any] = {
         "schema_version": EVIDENCE_CHECK_SCHEMA_VERSION,
         "status": "block" if failures and not report_only else "warn" if warning else "pass",
         "report_only": report_only,
@@ -92,6 +105,13 @@ def compare_for_ci(
         "resolved_losses": len(diff["resolved_issues"]),
         "findings": findings,
     }
+    if classifier is not None:
+        review = review_preservation(result, classifier)
+        report["semantic_review"] = review
+        if allow_paraphrases and review["decision"] == "likely_equivalent":
+            report["status"] = "warn"
+            review["advisory"] = True
+    return report
 
 
 def _retention(count: int, assessed: int, expected: int) -> str:
@@ -116,7 +136,10 @@ def render_ci_summary(report: dict[str, Any]) -> str:
     if report["new_losses"]:
         heading = "Evidence regression detected"
         if all(f["code"] == SELECTED_TEXT_NOT_IN_SOURCE for f in report["findings"] if f["change"] == "new"):
-            heading = "Verbatim mismatch · semantic impact unknown"
+            heading = {
+                "likely_equivalent": "Verbatim mismatch · likely paraphrase",
+                "contradiction": "Verbatim mismatch · possible contradiction",
+            }.get(report.get("semantic_review", {}).get("decision"), "Verbatim mismatch · semantic impact unknown")
     elif report["unknown"]:
         heading = "Cannot assess all evidence"
     elif report["claim_regression"]:
@@ -130,6 +153,11 @@ def render_ci_summary(report: dict[str, Any]) -> str:
         lines.extend([f"Case `{report['case']}`", ""])
     if report["report_only"]:
         lines.extend(["Report only. Policy failures are advisory.", ""])
+    review = report.get("semantic_review", {})
+    if review and review["decision"] != "ineligible":
+        lines.extend(["**Local semantic review** · " + review["decision"].replace("_", " "), ""])
+        if review.get("advisory"):
+            lines.extend(["Paraphrase allowance applied. Verbatim coverage remains unknown.", ""])
     lines.extend(
         [
             "| Check | Baseline | Candidate |",
@@ -198,6 +226,8 @@ def run_ci(
     report_only: bool,
     show_ids: bool,
     json_output: bool,
+    semantic_model: str | None = None,
+    allow_paraphrases: bool = False,
 ) -> int:
     try:
         report = compare_for_ci(
@@ -206,6 +236,8 @@ def run_ci(
             fail_on=fail_on,
             report_only=report_only,
             show_ids=show_ids,
+            classifier=local_classifier(semantic_model) if semantic_model else None,
+            allow_paraphrases=allow_paraphrases,
         )
         markdown = render_ci_summary(report)
     except (ValueError, OSError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):

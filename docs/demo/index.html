@@ -1,0 +1,1700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>ContextTrace · Evidence explorer</title>
+<style>:root {
+  --ink: #191c2c;
+  --muted: #646b7d;
+  --line: #e4e6ed;
+  --panel: #fff;
+  --bg: #f7f8fb;
+  --blue: #5a42dd;
+  --lavender: #f1efff;
+  --green: #087e67;
+  --red: #c43949;
+  --orange: #9b5b05;
+  --rail: 258px;
+  --head: 68px;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+  padding: 0;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+#plot:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #9f91ff;
+  outline-offset: 2px;
+}
+button:hover:not(:disabled) {
+  color: var(--blue);
+}
+button svg,
+i,
+svg {
+  flex: none;
+  vertical-align: middle;
+}
+i {
+  display: inline-flex;
+}
+.bare {
+  color: #555c70;
+  padding: 7px;
+  border-radius: 6px;
+}
+.bare:hover {
+  background: #f2f3f8;
+}
+.outlined,
+.primary {
+  border: 1px solid #d9dce6;
+  border-radius: 8px;
+  min-height: 37px;
+  padding: 9px 14px;
+  background: white;
+  box-shadow: 0 1px 2px #19234209;
+  white-space: nowrap;
+}
+.outlined:hover {
+  border-color: #b5adef;
+}
+.primary {
+  background: var(--blue);
+  color: white;
+  border-color: #5038d3;
+  box-shadow:
+    inset 0 1px 1px #ffffff2b,
+    0 2px 3px #4020a51c;
+}
+.primary:hover:not(:disabled) {
+  background: #4b35c5;
+  color: white;
+}
+code,
+pre,
+kbd,
+.mono {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+strong,
+h1,
+h2,
+h3 {
+  font-weight: 630;
+}
+h1 {
+  font-size: 29px;
+  line-height: 1.2;
+  letter-spacing: -0.95px;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 16px;
+  letter-spacing: -0.32px;
+}
+h3 {
+  font-size: 14px;
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mobile,
+[hidden] {
+  display: none !important;
+}
+header {
+  height: var(--head);
+  background: white;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 0 30px 0 22px;
+  gap: 24px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 20px;
+  letter-spacing: -0.8px;
+  font-weight: 690;
+}
+#project,
+.tools,
+.title,
+.heading,
+.actions,
+.section-head,
+.rail-head,
+.chart-foot,
+#legend,
+.bottom,
+.tag,
+.row-label,
+.select-label,
+.meta,
+.crumb,
+.trace-label,
+.verdict,
+.review {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#project {
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+  color: #53596a;
+  font-size: 13px;
+  font-weight: 550;
+}
+#project small {
+  font-size: 11px;
+  color: var(--blue);
+  background: #f2efff;
+  border: 1px solid #e3defe;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+.tools {
+  margin-left: auto;
+  gap: 14px;
+}
+.tools .outlined {
+  margin-left: 5px;
+}
+aside {
+  position: fixed;
+  top: var(--head);
+  left: 0;
+  bottom: 0;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  padding: 24px 14px 0;
+  overflow-y: auto;
+  z-index: 3;
+}
+.rail-head {
+  padding: 0 7px;
+  font-size: 15px;
+  letter-spacing: -0.25px;
+  gap: 9px;
+}
+#count {
+  font-size: 11px;
+  background: #f0f1f6;
+  border-radius: 6px;
+  min-width: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 620;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dee1eb;
+  margin: 17px 5px 14px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #788095;
+  background: #fdfdff;
+}
+.search:focus-within {
+  border-color: var(--blue);
+}
+.search input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  background: none;
+  border: 0;
+  outline: none;
+}
+kbd {
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #777f93;
+  background: white;
+}
+#filters {
+  display: flex;
+  gap: 4px;
+  margin: 0 5px 13px;
+}
+#filters button {
+  padding: 6px 8px;
+  color: var(--muted);
+  border-radius: 6px;
+  font-size: 12px;
+}
+#filters button:hover {
+  background: #f9f9fb;
+}
+#filters [aria-pressed="true"] {
+  background: #efeff5;
+  color: var(--ink);
+}
+nav {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+.run {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 13px 10px;
+  border: 1px solid transparent;
+  gap: 10px;
+  border-radius: 9px;
+  min-width: 0;
+}
+.run:hover {
+  background: #f8f8fc;
+}
+.run[aria-current="true"] {
+  background: #f2f0ff;
+  border-color: #dfdafe;
+  color: #4d36c6;
+}
+.run > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.run small {
+  display: block;
+  font-size: 11.5px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 440;
+}
+.run[aria-current="true"] small {
+  color: #6b60af;
+}
+.run .icon {
+  align-self: flex-start;
+  padding-top: 1px;
+}
+.run .icon svg {
+  stroke-width: 2.2;
+}
+.rail-foot {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 18px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.rail-foot small {
+  padding-left: 8px;
+  font-size: 11px;
+  color: #73798b;
+}
+main {
+  margin-left: var(--rail);
+  padding: 28px clamp(22px, 3.05vw, 54px) 20px;
+}
+main > * {
+  max-width: 1250px;
+  margin-inline: auto;
+}
+.heading,
+.section-head,
+.bottom,
+.chart-foot {
+  justify-content: space-between;
+}
+.eyebrow {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.eyebrow svg {
+  color: #959bad;
+}
+.title {
+  flex-wrap: wrap;
+  gap: 13px;
+}
+.title #badge,
+.tag {
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 600;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+.block,
+.missing,
+.bad {
+  color: var(--red);
+}
+.pass,
+.present,
+.good {
+  color: var(--green);
+}
+.warn,
+.unknown {
+  color: var(--orange);
+}
+#badge.block,
+.tag.missing {
+  background: #ffedef;
+  border: 1px solid #ffd8de;
+}
+#badge.pass,
+.tag.present {
+  background: #e5f8f1;
+  border: 1px solid #c5ebdb;
+}
+#badge.warn,
+.tag.unknown {
+  background: #fff4df;
+  border: 1px solid #f6e3ba;
+}
+.actions {
+  align-self: flex-end;
+}
+.card,
+.stats {
+  margin-top: 20px;
+  border-radius: 13px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 2px 4px #25305704,
+    0 1px 2px #25305703;
+  overflow: hidden;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 19px 0;
+  margin-top: 23px;
+}
+.metric {
+  padding: 0 clamp(15px, 1.7vw, 30px);
+}
+.metric + .metric {
+  border-left: 1px solid var(--line);
+}
+.metric .meta {
+  color: #62697d;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 7px;
+}
+.metric .meta svg {
+  color: #747b91;
+}
+.value {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 7px 0 3px;
+}
+.value strong {
+  font-size: 28px;
+  letter-spacing: -1px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.value em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  display: flex;
+  gap: 1px;
+  align-items: center;
+}
+.metric small {
+  color: #6b7388;
+  font-size: 12px;
+}
+.metric .segments {
+  display: flex;
+  gap: 3px;
+  width: 54px;
+  height: 7px;
+}
+.segments b {
+  background: #7057ed;
+  flex: 1;
+  border-radius: 1px;
+}
+.segments b.off {
+  background: #e2e2ee;
+}
+.section-head {
+  min-height: 60px;
+  padding: 12px 21px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#chart .section-head {
+  justify-content: start;
+}
+.help {
+  padding: 3px;
+  color: #878c9f;
+}
+.toggle {
+  background: #f2f3f7;
+  border: 1px solid #e6e8ef;
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+  margin-left: auto;
+}
+.toggle button {
+  font-size: 12px;
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 6px 14px;
+}
+.toggle button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 4px #10152d20;
+}
+#plot {
+  overflow: auto;
+  max-height: 470px;
+  border-block: 1px solid #ecedf4;
+  background:
+    radial-gradient(#e3e6ef 0.75px, transparent 0.85px) 0 0/13px 13px,
+    #fbfcff;
+}
+#plot > svg {
+  display: block;
+  margin: 0 auto;
+}
+#plot [role="button"] {
+  cursor: pointer;
+}
+#plot [role="button"]:hover .ribbon,
+#plot [role="button"]:focus .ribbon {
+  opacity: 0.95;
+}
+#plot [role="button"]:hover text,
+#plot [role="button"]:focus text {
+  font-weight: 700;
+}
+.chart-foot {
+  padding: 10px 18px 10px 22px;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 5px;
+}
+#legend {
+  gap: 17px;
+}
+#legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#legend b {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.chart-foot button,
+.bottom button {
+  font-size: 12px;
+}
+#inspection .section-head {
+  border-bottom: 1px solid #eceef3;
+  justify-content: start;
+}
+#inspection .tag {
+  margin-left: auto;
+}
+.select-label {
+  flex: 1;
+  min-width: 140px;
+  max-width: 310px;
+  position: relative;
+  gap: 0;
+  margin-left: 5px;
+}
+select {
+  appearance: none;
+  padding: 6px 30px 6px 11px;
+  width: 100%;
+  border: 1px solid #dfe2ec;
+  border-radius: 7px;
+  font-size: 13px;
+  background: #fff;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.select-label svg {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+}
+.panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.pane {
+  padding: 16px 22px 20px;
+  min-width: 0;
+}
+.pane + .pane {
+  border-left: 1px solid var(--line);
+}
+.trace-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 530;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.trace-label span {
+  margin-left: auto;
+  font-weight: 500;
+}
+.line {
+  display: flex;
+  gap: 11px;
+  padding: 5px 8px;
+  line-height: 1.5;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 12.7px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 5px;
+}
+.line i {
+  user-select: none;
+  justify-content: end;
+  min-width: 11px;
+  color: #9097ab;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 19px;
+}
+.line.loss {
+  background: #ffeeef;
+  color: #ac2f40;
+}
+.line.kept {
+  background: #e3f7f0;
+  color: #066d54;
+}
+.line.rewrite {
+  background: #fff3dc;
+  color: #835516;
+}
+.line.loss i,
+.line.kept i {
+  color: inherit;
+}
+.line.void {
+  color: #72798a;
+  font-style: italic;
+}
+.verdict {
+  border-top: 1px solid #eceef3;
+  padding: 15px 22px;
+  background: #fcfcfe;
+  font-size: 13px;
+  align-items: flex-start;
+  gap: 8px;
+  color: #535a6d;
+  overflow-wrap: anywhere;
+}
+.verdict svg {
+  margin-top: 2px;
+}
+.verdict strong {
+  color: var(--ink);
+  margin-right: 4px;
+}
+.review {
+  margin: 0 20px 15px;
+  background: #f5f3ff;
+  color: #513aab;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 12px;
+  flex-wrap: wrap;
+}
+.review button {
+  margin-left: auto;
+  color: var(--blue);
+}
+.bottom {
+  padding-top: 10px;
+  color: #757c90;
+  font-size: 12px;
+}
+.bottom > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  background: #fff;
+}
+td,
+th {
+  border-bottom: 1px solid var(--line);
+  padding: 11px 18px;
+  white-space: nowrap;
+}
+th {
+  background: #f8f9fc;
+  color: #6b7285;
+  font-size: 12px;
+}
+tr[aria-current="true"] {
+  background: #f4f2ff;
+}
+tbody tr {
+  cursor: pointer;
+}
+tbody tr:hover {
+  background: #f6f7fb;
+}
+dialog {
+  width: min(490px, 95vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  border-radius: 15px;
+  box-shadow: 0 16px 100px #17183342;
+}
+dialog::backdrop {
+  background: #12152a60;
+}
+dialog .section-head {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding-right: 15px;
+}
+dialog h2 {
+  font-size: 18px;
+}
+#modalContent {
+  display: grid;
+  gap: 16px;
+  padding: 21px 23px 24px;
+  color: #50586b;
+  overflow-wrap: anywhere;
+}
+#modalContent strong,
+#modalContent h3 {
+  color: var(--ink);
+}
+#modalContent pre {
+  padding: 14px;
+  border-radius: 9px;
+  background: #f3f4fa;
+  white-space: pre-wrap;
+  font-size: 12px;
+  margin: 0;
+}
+#modalContent ol {
+  display: grid;
+  gap: 12px;
+  padding-left: 18px;
+}
+#modalContent small {
+  font-size: 12px;
+  color: var(--muted);
+}
+#modalContent .primary {
+  justify-self: start;
+}
+#modalContent label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+}
+textarea {
+  font-weight: 400;
+  resize: vertical;
+  min-height: 90px;
+  border-radius: 8px;
+  border: 1px solid #dfe2ec;
+  padding: 10px;
+}
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 25px 18px;
+}
+@media (min-width: 1550px) {
+  :root {
+    --rail: 280px;
+  }
+  main {
+    padding-top: 38px;
+  }
+}
+@media (max-width: 1150px) {
+  :root {
+    --rail: 228px;
+  }
+  .metric .segments {
+    width: 38px;
+  }
+  .metric {
+    padding: 0 14px;
+  }
+  aside {
+    padding-inline: 9px;
+  }
+  main {
+    padding-inline: 21px;
+  }
+  #filters button {
+    padding-inline: 6px;
+  }
+  .metric .meta {
+    font-size: 12px;
+  }
+  .heading h1 {
+    font-size: 26px;
+  }
+  .actions {
+    gap: 7px;
+  }
+  .actions button {
+    padding-inline: 11px;
+  }
+  .rail-head {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 970px) {
+  :root {
+    --rail: 0px;
+    --head: 61px;
+  }
+  .mobile {
+    display: inline-flex !important;
+  }
+  aside {
+    display: none;
+    width: 265px;
+    padding-inline: 15px;
+  }
+  body.open aside {
+    display: flex;
+    z-index: 6;
+  }
+  #scrim {
+    position: fixed;
+    inset: 0;
+    background: #14162a5c;
+    z-index: 5;
+  }
+  body.open aside {
+    top: 0;
+  }
+  #closeRail {
+    margin-left: auto;
+  }
+  header {
+    gap: 13px;
+    padding-inline: 13px;
+  }
+  .tools {
+    gap: 5px;
+  }
+  #project {
+    padding-left: 15px;
+  }
+  .metric {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 730px) {
+  #project,
+  .tools span {
+    display: none;
+  }
+  .tools .outlined {
+    padding: 8px;
+    min-height: 34px;
+    margin: 0;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 26px;
+  }
+  header {
+    gap: 5px;
+    padding: 0 10px;
+  }
+  main {
+    padding: 18px 13px;
+  }
+  .heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .heading h1 {
+    font-size: 24px;
+  }
+  .actions {
+    align-self: flex-start;
+  }
+  .actions button {
+    font-size: 12px;
+    min-height: 34px;
+    padding-block: 7px;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+    padding: 0;
+  }
+  .card,
+  .stats {
+    margin-top: 14px;
+  }
+  .metric {
+    padding: 13px 14px;
+  }
+  .metric:nth-child(3) {
+    border-left: 0;
+  }
+  .metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  .metric .meta {
+    gap: 5px;
+  }
+  .value strong {
+    font-size: 24px;
+  }
+  .value {
+    margin: 5px 0 1px;
+  }
+  .section-head {
+    padding: 11px 13px;
+    min-height: 51px;
+    gap: 5px;
+  }
+  h2 {
+    font-size: 14px;
+  }
+  .toggle button {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  #inspection .tag {
+    order: 1;
+  }
+  .select-label {
+    order: 2;
+    margin: 5px 0 0;
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .chart-foot {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+  #legend {
+    gap: 8px;
+  }
+  .panes {
+    grid-template-columns: 1fr;
+  }
+  .pane {
+    padding: 12px 14px;
+  }
+  .pane + .pane {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .line {
+    font-size: 12px;
+  }
+  .verdict {
+    padding: 13px;
+    font-size: 12px;
+  }
+  .bottom {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .chart-foot button {
+    gap: 5px;
+    font-size: 11px;
+    padding: 6px 3px;
+  }
+  .review {
+    margin: 0 12px 12px;
+  }
+}
+@media (max-width: 390px) {
+  .metric .segments,
+  .help {
+    display: none;
+  }
+  .metric {
+    padding-inline: 10px;
+  }
+  .title {
+    gap: 8px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .tools button {
+    padding: 4px;
+  }
+  #legend {
+    gap: 5px;
+  }
+  .toggle button {
+    padding-inline: 6px;
+  }
+  .metric .meta {
+    font-size: 11px;
+  }
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="bare mobile" id="menu" aria-label="Open comparisons" data-icon="menu"></button>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed"/><path d="m4 18 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round"/><path d="m4 25 14 8 14-8" stroke="#9484fc" stroke-width="4" stroke-linejoin="round"/></svg>ContextTrace</div>
+  <div id="project"></div>
+  <div class="tools">
+    <button id="help" class="bare" aria-label="Guide" data-icon="book"><span>Guide</span></button>
+    <button id="feedback" class="bare" aria-label="Give feedback" data-icon="message"><span>Feedback</span></button>
+    <button id="export" class="outlined" aria-label="Export redacted JSON" data-icon="download"><span>Export JSON</span></button>
+  </div>
+</header>
+<div id="scrim" hidden></div>
+<aside id="rail" aria-label="Comparison runs">
+  <div class="rail-head"><strong>Comparisons</strong><span id="count"></span><button class="bare mobile" id="closeRail" aria-label="Close comparisons" data-icon="close"></button></div>
+  <div class="search"><i data-icon="search"></i><input id="search" aria-label="Find a run" type="search" placeholder="Search runs…"><kbd>/</kbd></div>
+  <div id="filters"></div>
+  <nav id="runs" aria-label="Choose a run"></nav>
+  <div class="rail-foot"><button class="bare" id="own" data-icon="terminal">Use your traces</button><small id="version"></small></div>
+</aside>
+<main>
+  <div class="heading">
+    <div><div class="eyebrow" id="crumb"></div><div class="title"><h1 id="title"></h1><span id="badge"></span></div></div>
+    <div class="actions"><button id="details" class="outlined" data-icon="file">Run details</button><button id="fix" class="primary"></button></div>
+  </div>
+  <section class="stats" id="stats" aria-label="Run metrics"></section>
+  <section class="card" id="chart">
+    <div class="section-head"><h2>Evidence flow</h2><button class="bare help" aria-label="How to read evidence flow" data-icon="info" id="flowHelp"></button>
+      <div class="toggle" id="view"><button data-view="baseline">Baseline</button><button data-view="candidate">Candidate</button></div>
+    </div>
+    <div id="plot" tabindex="0" aria-label="Evidence paths by processing stage"></div>
+    <div class="chart-foot"><div id="legend"></div><button class="bare" id="switchView"></button></div>
+  </section>
+  <section class="card inspect" id="inspection" aria-label="Inspect a requirement"></section>
+  <div class="bottom"><span id="privacy"></span><button class="bare" id="feedback2">Review this decision <i data-icon="arrow"></i></button></div>
+</main>
+<dialog id="dialog" aria-labelledby="modalTitle">
+  <div class="section-head"><h2 id="modalTitle"></h2><button class="bare" data-icon="close" aria-label="Close" id="closeDialog"></button></div>
+  <div id="modalContent"></div>
+</dialog>
+<div class="sr" role="status" id="status"></div>
+<script type="application/json" id="payload">{"demo":true,"version":"1.6.0.dev0","runs":[{"title":"Context truncation","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"block","report_only":false,"case":"\u2014","failures":["verification regression detected"],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":4,"retained":3},"unknown":false,"new_losses":1,"current_issues":1,"resolved_losses":0,"findings":[{"change":"new","code":"linked_part_dropped","stage":"\u2014","source":"\u2014","item":"\u2014","role":"\u2014"}],"semantic_review":{"decision":"ineligible"}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","missing","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?"]}}]},"issues":[{"type":"linked_part_dropped","source_unit_id":"eligibility","item_id":"answer","transformation":"compression","after_stage":null,"through_stage":null}]},{"title":"Dropped document","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"block","report_only":false,"case":"\u2014","failures":["verification regression detected"],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":4,"retained":2},"unknown":false,"new_losses":2,"current_issues":2,"resolved_losses":0,"findings":[{"change":"new","code":"source_unit_dropped","stage":"\u2014","source":"\u2014","item":"\u2014","role":"\u2014"},{"change":"new","code":"source_unit_dropped","stage":"\u2014","source":"\u2014","item":"\u2014","role":"\u2014"}],"semantic_review":{"decision":"ineligible"}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["missing","missing","present","present"],"order":["window"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"compression","complete":true,"states":["missing","missing","present","present"],"order":["window"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}}]},"issues":[{"type":"source_unit_dropped","source_unit_id":"eligibility","item_id":"question","transformation":"rerank","after_stage":null,"through_stage":null},{"type":"source_unit_dropped","source_unit_id":"eligibility","item_id":"answer","transformation":"rerank","after_stage":null,"through_stage":null}]},{"title":"Capture gap","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"block","report_only":false,"case":"\u2014","failures":["verification regression detected","evidence integrity unknown"],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":4,"retained":3},"unknown":true,"new_losses":1,"current_issues":1,"resolved_losses":0,"findings":[{"change":"new","code":"linked_part_dropped","stage":"\u2014","source":"\u2014","item":"\u2014","role":"\u2014","after_stage":"\u2014","through_stage":"\u2014"},{"change":"unknown","code":"incomplete_capture"}],"semantic_review":{"decision":"ineligible"}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":false,"states":["unknown","unknown","unknown","unknown"],"order":[],"fragments":{}},{"name":"compression","complete":true,"states":["present","missing","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?"]}}]},"issues":[{"type":"linked_part_dropped","source_unit_id":"eligibility","item_id":"answer","transformation":null,"after_stage":"source","through_stage":"compression"}]},{"title":"Reworded answer","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"warn","report_only":false,"case":"\u2014","failures":["verification regression detected","evidence integrity unknown"],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":2,"retained":2},"unknown":true,"new_losses":1,"current_issues":1,"resolved_losses":0,"findings":[{"change":"new","code":"selected_text_not_in_source","stage":"\u2014","source":"\u2014","item":"\u2014","role":"\u2014"},{"change":"unknown","code":"incomplete_capture"}],"semantic_review":{"decision":"likely_equivalent","model_revision":"fa2804872c3b4bd748f38c0185cc85775361e735","threshold":0.95,"forward":{"label":"entailment","score":0.963},"reverse":{"label":"entailment","score":0.974},"advisory":true}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["unknown","unknown","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nOnly unused items qualify."]}}]},"issues":[{"type":"selected_text_not_in_source","source_unit_id":"eligibility","item_id":null,"transformation":"compression","after_stage":null,"through_stage":null}]},{"title":"Reversed meaning","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"block","report_only":false,"case":"\u2014","failures":["verification regression detected","evidence integrity unknown"],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":2,"retained":2},"unknown":true,"new_losses":1,"current_issues":1,"resolved_losses":0,"findings":[{"change":"new","code":"selected_text_not_in_source","stage":"\u2014","source":"\u2014","item":"\u2014","role":"\u2014"},{"change":"unknown","code":"incomplete_capture"}],"semantic_review":{"decision":"contradiction","model_revision":"fa2804872c3b4bd748f38c0185cc85775361e735","threshold":0.95,"forward":{"label":"contradiction","score":0.999},"reverse":{"label":"contradiction","score":0.999}}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["unknown","unknown","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be used."]}}]},"issues":[{"type":"selected_text_not_in_source","source_unit_id":"eligibility","item_id":null,"transformation":"compression","after_stage":null,"through_stage":null}]},{"title":"Split fragments","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"pass","report_only":false,"case":"\u2014","failures":[],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":4,"retained":4},"unknown":false,"new_losses":0,"current_issues":0,"resolved_losses":0,"findings":[],"semantic_review":{"decision":"ineligible"}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?","Atlas accepts returns within 30 days."],"eligibility":["Which items qualify?","The item must be unused."]}}]},"issues":[]},{"title":"Restored answer","query":"What is the Atlas return window?","report":{"schema_version":"1.0","status":"pass","report_only":false,"case":"\u2014","failures":[],"claim_regression":false,"answer_support":{"before":1.0,"after":1.0},"requirements":{"expected":4,"baseline_assessed":4,"baseline_retained":4,"assessed":4,"retained":4},"unknown":false,"new_losses":0,"current_issues":0,"resolved_losses":0,"findings":[],"semantic_review":{"decision":"ineligible"}},"items":[{"unit":"eligibility","kind":"linked_part_dropped","id":"question","role":"question","text":"Which items qualify?"},{"unit":"eligibility","kind":"linked_part_dropped","id":"answer","role":"answer","text":"The item must be unused."},{"unit":"window","kind":"linked_part_dropped","id":"question","role":"question","text":"What is the Atlas return window?"},{"unit":"window","kind":"linked_part_dropped","id":"answer","role":"answer","text":"Atlas accepts returns within 30 days."}],"baseline":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"candidate":{"answer":"Atlas accepts returns within 30 days.","columns":[{"name":"source","complete":true,"states":["present","present","present","present"],"order":["eligibility","window"],"fragments":{"eligibility":["Which items qualify?\nThe item must be unused."],"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."]}},{"name":"rerank","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}},{"name":"compression","complete":true,"states":["present","present","present","present"],"order":["window","eligibility"],"fragments":{"window":["What is the Atlas return window?\nAtlas accepts returns within 30 days."],"eligibility":["Which items qualify?\nThe item must be unused."]}}]},"issues":[]}]}</script>
+<script>"use strict";
+const $ = (id) => document.getElementById(id);
+const data = JSON.parse($("payload").textContent);
+const paths = {
+  menu: "M3 6h18M3 12h18M3 18h18",
+  close: "M6 6l12 12M6 18 18 6",
+  book: "M12 6C8 3 4 4 2 5v14q6-2 10 1 4-3 10-1V5q-5-2-10 1v14",
+  message: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M7 9h10M7 13h6",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4",
+  search: "M18 10A8 8 0 1 1 2 10a8 8 0 1 1 16 0ZM16 16l5 5",
+  file: "M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6m-6 4h6",
+  down: "m6 9 6 6 6-6",
+  right: "m9 6 6 6-6 6",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v5m0-9v.3",
+  terminal: "M3 4h18v16H3ZM7 9l3 3-3 3m6 0h4",
+  block: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM8.5 8.5l7 7m0-7-7 7",
+  pass: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-15 0 3.5 3.5 6-7",
+  warn: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 7v6m0 3v.2",
+  support: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
+  layer: "m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5m-20 5 10 5 10-5",
+  coverage: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 17l3 3 5-6",
+  alert: "M11 4 2 19q-.5 2 2 2h16q2.5 0 2-2L13 4q-1-2-2 0ZM12 10v4m0 3v.2",
+  table: "M3 4h18v16H3ZM3 10h18M3 15h18M10 10v10",
+  flow: "M3 4v16M12 4v16M21 4v16M3 8C8 8 7 15 12 15s4-7 9-7",
+  lock: "M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 5v2",
+  branch: "M6 3v12m3 3a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM18 9q0 8-9 9",
+  fix: "M14 7l4-4Q13 1 10 5q-2 3-1 6l-6 6q-2 4 3 4l7-7q8 1 8-8l-4 4Z",
+};
+function icon(name, size = 16) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+}
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((el) => el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon)));
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+const label = (s) =>
+  String(s || "")
+    .replace(/[_-]/g, " ")
+    .replace(/^./, (c) => c.toUpperCase());
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const percent = (x) => Math.round(x * 100) + "%";
+const names = { pass: "Passed", block: "Blocked", warn: "Review" };
+const textState = { present: "Retained", missing: "Missing", unknown: "Unknown" };
+const runNumber = (i) => String(i + 1).padStart(2, "0");
+const color = { present: "#604cde", missing: "#e55566", unknown: "#d78a24" };
+const keyState = { present: "pass", missing: "block", unknown: "warn" };
+let index = 0,
+  filter = "all",
+  view = "candidate",
+  table = false,
+  active = 0,
+  stage = 0,
+  started = performance.now();
+const current = () => data.runs[index],
+  side = () => current()[view];
+const stateAt = (col, i) => col?.states[i] ?? "unknown";
+const itemName = (t) => label(t.unit) + " · " + label(t.role);
+const issueFor = (r, i) =>
+  r.issues.find(
+    (issue) =>
+      issue.source_unit_id === r.items[i]?.unit && (!issue.item_id || issue.item_id === r.items[i]?.id),
+  );
+const finalState = (r, i) => stateAt(r.candidate.columns.at(-1), i);
+const diffAt = (r, i) => issueFor(r, i) || {};
+const review = (r) => r.report.semantic_review?.decision;
+function outcome(r) {
+  const issue = r.issues[0];
+  if (issue?.through_stage) return "Unobserved step";
+  if (review(r) === "likely_equivalent") return "Likely paraphrase";
+  if (review(r) === "contradiction") return "Contradiction";
+  if (issue?.transformation) return label(issue.transformation);
+  if (r.report.unknown) return "Incomplete capture";
+  if (r.report.claim_regression) return "Answer regression";
+  if (r.report.current_issues) return "Existing issues";
+  return "All checks passed";
+}
+function drawRail() {
+  $("filters").innerHTML = ["all", "block", "warn", "pass"]
+    .map((s) => `<button data-filter="${s}" aria-pressed="${filter === s}">${names[s] || "All"}</button>`)
+    .join("");
+  const query = $("search").value.toLowerCase().trim();
+  $("runs").innerHTML =
+    data.runs
+      .map((r, i) => {
+        const status = r.report.status;
+        if (
+          (filter !== "all" && filter !== status) ||
+          ![r.title, r.query, runNumber(i), outcome(r)].join(" ").toLowerCase().includes(query)
+        )
+          return "";
+        return `<button class="run" data-run="${i}" aria-current="${i === index}"><span class="icon ${status}">${icon(status, 17)}<span class="sr">${names[status]}</span></span><span>${esc(r.title)}<small>${runNumber(i)} · ${esc(outcome(r))}</small></span>${i === index ? icon("right", 14) : ""}</button>`;
+      })
+      .join("") || '<p class="empty">No matching runs. Try another filter.</p>';
+}
+function metrics(r) {
+  const { requirements: q, answer_support: s, new_losses: n, unknown } = r.report;
+  const retained = q.expected && q.assessed === q.expected ? q.retained / q.expected : null;
+  const prior = q.expected && q.baseline_assessed === q.expected ? q.baseline_retained / q.expected : null;
+  const change = (a, b) =>
+    a === null || b === null || a === b
+      ? ""
+      : `<em class="${b < a ? "bad" : "good"}">${b < a ? "↓" : "↑"} ${Math.round(Math.abs(b - a) * 100)} pp</em>`;
+  const meter =
+    q.expected > 0 && q.expected <= 12
+      ? `<span class="segments" aria-hidden="true">${Array.from({ length: q.expected }, (_, i) => `<b class="${i < q.assessed ? "" : "off"}"></b>`).join("")}</span>`
+      : "";
+  const metric = (sym, title, val, extra, note, style = "") =>
+    `<div class="metric"><div class="meta">${icon(sym)}${title}</div><div class="value"><strong class="${style}">${val}</strong>${extra}</div><small>${esc(note)}</small></div>`;
+  $("stats").innerHTML =
+    metric(
+      "support",
+      "Answer support",
+      percent(s.after),
+      change(s.before, s.after),
+      s.before === s.after ? "Unchanged from baseline" : "Baseline " + percent(s.before),
+    ) +
+    metric(
+      "layer",
+      "Evidence retained",
+      retained === null ? "—" : percent(retained),
+      change(prior, retained),
+      prior === null ? "Baseline unknown" : "Baseline " + percent(prior),
+    ) +
+    metric(
+      "coverage",
+      "Items assessed",
+      q.assessed + " / " + q.expected,
+      meter,
+      unknown ? "Capture incomplete" : "Full coverage",
+    ) +
+    metric(
+      "alert",
+      "New issues",
+      n,
+      "",
+      n ? outcome(r) : r.report.claim_regression ? "Answer regression" : "Evidence findings",
+      n ? "bad" : "",
+    );
+}
+function paint() {
+  const r = current(),
+    cols = side().columns;
+  $("view")
+    .querySelectorAll("button")
+    .forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
+  $("switchView").innerHTML = icon(table ? "flow" : "table", 15) + (table ? "Flow view" : "Table view");
+  $("legend").innerHTML = Object.keys(color)
+    .map((s) => `<span><b style="background:${color[s]}"></b>${textState[s]}</span>`)
+    .join("");
+  const plot = $("plot");
+  if (!r.items.length || !cols.length) {
+    plot.innerHTML =
+      '<p class="empty">No comparable selection history. Capture complete staged traces with a reviewed source inventory to inspect individual items.</p>';
+    return;
+  }
+  if (table) {
+    plot.innerHTML = `<table><thead><tr><th>Requirement</th>${cols.map((c) => "<th>" + esc(label(c.name)) + "</th>").join("")}</tr></thead><tbody>${r.items.map((t, i) => `<tr aria-current="${i === active}" data-item="${i}"><td><button>${esc(itemName(t))}</button></td>${cols.map((c, k) => `<td data-item="${i}" data-stage="${k}" class="${c.states[i]}"><button>${textState[c.states[i]]}</button></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    return;
+  }
+  const mobile = plot.clientWidth < 620;
+  const left = mobile ? 25 : Math.min(218, plot.clientWidth * 0.226),
+    right = mobile ? 34 : 132;
+  const width = Math.max(plot.clientWidth - 1, left + right + (cols.length - 1) * (mobile ? 117 : 148));
+  const x = (k) => Math.round(left + ((width - left - right) * k) / Math.max(1, cols.length - 1));
+  const row = mobile ? 41 : 40,
+    top = mobile ? 78 : 76,
+    H = top + row * (r.items.length - 1) + 38;
+  const ys = cols.map((c) => {
+    const order = new Map(c.order.map((unit, i) => [unit, i]));
+    const rows = r.items
+      .map((t, i) => i)
+      .sort((a, b) => (order.get(r.items[a].unit) ?? Infinity) - (order.get(r.items[b].unit) ?? Infinity));
+    const coord = [];
+    rows.forEach((i, j) => (coord[i] = top + j * row));
+    return coord;
+  });
+  const text = (a, b, s, style = "") => `<text x="${a}" y="${b}" ${style}>${esc(s)}</text>`;
+  let out = `<svg width="${width}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-size="12" fill="#636b81" aria-label="${label(view)} evidence flow">`;
+  cols.forEach((c, k) => {
+    const n = c.states.filter((s) => s === "present").length;
+    const count = c.states.includes("unknown") ? "?" : n;
+    const position = mobile && k === 0 ? "start" : mobile && k === cols.length - 1 ? "end" : "middle";
+    const off = mobile ? (k === 0 ? -11 : k === cols.length - 1 ? 18 : 0) : 0;
+    const cx = x(k) + off;
+    out += `<line x1="${x(k)}" y1="50" x2="${x(k)}" y2="${H - 16}" stroke="#d3d8e6" stroke-dasharray="3 5"/>`;
+    out += `<g role="button" tabindex="0" data-stage="${k}" aria-label="Inspect ${esc(c.name)}"><title>${esc(label(c.name))}</title>${text(cx, 24, short(label(c.name), mobile ? 12 : 21), `font-weight="620" text-anchor="${position}" font-size="13" fill="${stage === k ? "#5640ce" : "#32374a"}"`)}${text(cx, 42, count + " / " + c.states.length, `text-anchor="${position}" font-size="11"`)}</g>`;
+  });
+  const bends = (a, b, u, v, h) =>
+    `M${a} ${u - h}C${a + (b - a) * 0.47} ${u - h} ${b - (b - a) * 0.47} ${v - h} ${b} ${v - h}V${v + h}C${b - (b - a) * 0.47} ${v + h} ${a + (b - a) * 0.47} ${u + h} ${a} ${u + h}Z`;
+  const order = r.items.map((_, i) => i).sort((a, b) => Number(a === active) - Number(b === active));
+  for (const i of order) {
+    const t = r.items[i],
+      y = ys[0][i],
+      last = cols.at(-1).states[i],
+      isActive = i === active;
+    out += `<g role="button" tabindex="0" data-item="${i}" aria-pressed="${isActive}" aria-label="${esc(itemName(t))}, ${textState[last]}"><title>${esc(itemName(t) + " — " + t.text)}</title>`;
+    if (!mobile) {
+      if (isActive)
+        out += `<rect x="13" y="${y - 15}" width="${left - 31}" height="30" rx="7" fill="#edeaff" stroke="#ded7ff"/>`;
+      out += text(
+        23,
+        y + 4,
+        short(itemName(t), Math.floor((left - 47) / 6.55)),
+        `font-size="12" fill="${isActive ? "#4936b7" : "#454d62"}" font-weight="${isActive ? 620 : 500}"`,
+      );
+    }
+    for (let k = 1; k < cols.length; k++) {
+      const prev = cols[k - 1].states[i],
+        now = cols[k].states[i],
+        a = x(k - 1),
+        b = x(k),
+        u = ys[k - 1][i],
+        v = ys[k][i];
+      const ink = color[now],
+        gap = prev === "unknown" || now === "unknown" || prev === "missing";
+      if (gap) {
+        out += `<path d="M${a} ${u}C${(a + b) / 2} ${u} ${(a + b) / 2} ${v} ${b} ${v}" stroke="${prev === "missing" ? ink : color.unknown}" stroke-dasharray="5 6" fill="none" stroke-width="2.5"/>`;
+      } else {
+        out += `<path class="ribbon" d="${bends(a, b, u, v, 10)}" fill="${ink}" opacity="${isActive ? 0.72 : 0.27}" stroke="${isActive ? ink : "none"}" stroke-width="1"/>`;
+      }
+    }
+    cols.forEach((c, k) => {
+      const state = c.states[i],
+        px = x(k),
+        py = ys[k][i];
+      out += `<g data-stage="${k}" data-item="${i}"><rect x="${px - 11}" y="${py - 15}" width="22" height="30" fill="transparent"/><rect x="${px - 4}" y="${py - 13}" width="8" height="26" rx="3" fill="${color[state]}"/>`;
+      if (mobile && k === 0) out += text(7, py + 4, String(i + 1), 'font-size="11"');
+      if (k === cols.length - 1 && !mobile) {
+        out +=
+          `<circle cx="${px + 23}" cy="${py}" r="3.5" fill="${state === "present" ? "#13a083" : color[state]}"/>` +
+          text(
+            px + 34,
+            py + 4,
+            textState[state],
+            `font-weight="530" fill="${state === "present" ? "#435865" : color[state]}"`,
+          );
+      }
+      out += "</g>";
+    });
+    out += "</g>";
+  }
+  plot.innerHTML = out + "</svg>";
+}
+
+function fragments(c, unit) {
+  return c && Object.hasOwn(c.fragments, unit) ? c.fragments[unit] : [];
+}
+function guidance(r) {
+  const first = r.issues[0];
+  if (review(r) === "likely_equivalent")
+    return "Both directions support a paraphrase. Check the reviewed rule before accepting the wording change.";
+  if (review(r) === "contradiction")
+    return "The new wording conflicts with the reviewed answer. Restore the original rule and regenerate the candidate.";
+  if (first?.through_stage)
+    return "Capture the skipped step and rerun the comparison to narrow the loss to a single stage.";
+  if (first?.type === "source_unit_dropped")
+    return "Keep the required document in the selection. Check ranking and the number of documents retained.";
+  if (first?.type === "linked_part_dropped")
+    return "Keep the linked question and answer together when shortening the document.";
+  if (first?.type === "material_span_dropped")
+    return "Retain the complete required clause when shortening the source.";
+  if (r.report.unknown)
+    return "Check for changed requirements, missing capture or non-verbatim text. Restore comparable snapshots before approving.";
+  if (r.report.claim_regression)
+    return "Review the answer and its citations. A claim changed even though the evidence may still be present.";
+  if (r.report.current_issues)
+    return "Inspect the existing issues before using this selection as a baseline.";
+  return "All required items are accounted for in the final selection.";
+}
+function inspect() {
+  const r = current(),
+    a = r.baseline.columns,
+    b = r.candidate.columns,
+    t = r.items[active],
+    issue = diffAt(r, active);
+  if (!t || !b.length) {
+    $("inspection").innerHTML =
+      `<div class="section-head"><h2>Review required</h2></div><div class="verdict">${esc(guidance(r))}</div>`;
+    return;
+  }
+  const selected = side().columns[stage],
+    stageName = selected?.name;
+  const before = a.find((c) => c.name === stageName),
+    after = b.find((c) => c.name === stageName);
+  const state = stateAt(after, active),
+    isFinal = stageName === b.at(-1).name;
+  const sel = `<div class="select-label"><select id="item" aria-label="Inspect requirement">${r.items.map((it, i) => `<option value="${i}" ${active === i ? "selected" : ""}>${i + 1}. ${esc(itemName(it))}</option>`).join("")}</select>${icon("down", 15)}</div>`;
+  function pane(c, base) {
+    const status = stateAt(c, active),
+      lines = fragments(c, t.unit).flatMap((f) => f.split(/\r?\n/));
+    const missing = status === "missing",
+      omitted = missing && stateAt(before, active) === "present";
+    const mark = base && state !== "present" ? "kept" : !base && status === "unknown" ? "rewrite" : "";
+    let content = lines
+      .map((s, i) => {
+        const match = s.toLowerCase().includes(t.text.toLowerCase());
+        return `<div class="line ${match || (mark === "rewrite" && !fragments(before, t.unit).join("\n").includes(s)) ? mark : ""}"><i>${i + 1}</i><span>${esc(s)}</span></div>`;
+      })
+      .join("");
+    if (omitted) content += `<div class="line loss"><i>−</i><s>${esc(t.text)}</s></div>`;
+    if (!content)
+      content = `<div class="line void">${c?.complete ? "No selected fragment" : "No snapshot at this stage"}</div>`;
+    return `<div class="pane"><div class="trace-label">${icon(base ? "layer" : "branch", 15)}${base ? "Baseline" : "Candidate"}<span class="${status}">${textState[status]}</span></div>${content}</div>`;
+  }
+  let explanation =
+    state === "missing"
+      ? "The required text is missing from this selection."
+      : state === "unknown"
+        ? "This item could not be verified at the selected stage."
+        : "This item is present at the selected stage.";
+  if (isFinal && issue.through_stage)
+    explanation =
+      "Loss occurred after " +
+      issue.after_stage +
+      " through " +
+      issue.through_stage +
+      ". The intervening step was unobserved.";
+  else if (isFinal && issue.type === "source_unit_dropped")
+    explanation = label(issue.transformation) + " removed the entire source document.";
+  else if (isFinal && issue.type === "linked_part_dropped")
+    explanation =
+      label(issue.transformation) +
+      " dropped the linked " +
+      t.role +
+      " from the " +
+      label(t.unit) +
+      " source.";
+  else if (isFinal && issue.type === "selected_text_not_in_source")
+    explanation = "Text differs from the captured source. Verbatim preservation is unverified.";
+  if (
+    isFinal &&
+    issue.type &&
+    !r.report.claim_regression &&
+    r.report.answer_support.after === r.report.answer_support.before
+  )
+    explanation += " Answer support stayed at " + percent(r.report.answer_support.after) + ".";
+  const sem = r.report.semantic_review;
+  const reviewBox =
+    isFinal && issue.type === "selected_text_not_in_source" && sem?.forward
+      ? `<div class="review">${icon("support")}<strong>${esc(label(sem.decision))}</strong> · Local NLI<button data-review>Review scores ${icon("right", 13)}</button></div>`
+      : "";
+  $("inspection").innerHTML =
+    `<div class="section-head"><h2>Evidence detail</h2>${sel}<div class="select-label" style="max-width:174px"><select id="stage" aria-label="Inspect stage">${side()
+      .columns.map(
+        (c, i) => `<option value="${i}" ${stage === i ? "selected" : ""}>${esc(label(c.name))}</option>`,
+      )
+      .join(
+        "",
+      )}</select>${icon("down", 15)}</div><span class="tag ${state}">${icon(keyState[state], 14)}${textState[state]}</span></div>
+ <div class="panes">${pane(before, true)}${pane(after, false)}</div>${reviewBox}
+ <div class="verdict">${icon("info")}<div><strong>${esc(label(t.unit))} · ${esc(label(t.role))}</strong>${esc(explanation)}</div></div>`;
+  $("item").onchange = (e) => focusItem(Number(e.target.value), stage);
+  $("stage").onchange = (e) => focusItem(active, Number(e.target.value));
+}
+function focusItem(i, k) {
+  active = i;
+  stage = k;
+  paint();
+  inspect();
+  $("status").textContent = itemName(current().items[active]) + " selected at " + side().columns[stage].name;
+}
+function selectRun(i) {
+  index = i;
+  view = "candidate";
+  started = performance.now();
+  const r = current(),
+    s = r.report.status;
+  stage = Math.max(0, r.candidate.columns.length - 1);
+  active = Math.max(
+    0,
+    r.items.findIndex((t, j) => issueFor(r, j) || finalState(r, j) !== "present"),
+  );
+  $("crumb").innerHTML = `Evidence explorer ${icon("right", 13)} Run ${runNumber(index)}`;
+  $("title").textContent = r.title;
+  $("badge").className = s;
+  $("badge").innerHTML = icon(s, 14) + names[s];
+  $("fix").innerHTML =
+    s === "pass" && data.demo
+      ? `Compare failure ${icon("arrow")}`
+      : s === "pass"
+        ? `${icon("pass")} View checks`
+        : `${icon("fix")} Review fix`;
+  document.title = r.title + " · ContextTrace";
+  $("status").textContent = r.title + " " + names[s];
+  drawRail();
+  metrics(r);
+  paint();
+  inspect();
+  rail(false);
+  window.scrollTo(0, 0);
+}
+function modal(title, body) {
+  $("modalTitle").textContent = title;
+  $("modalContent").innerHTML = body;
+  if (!$("dialog").open) $("dialog").showModal();
+}
+function details() {
+  const r = current(),
+    q = r.report.requirements,
+    s = r.report.semantic_review;
+  const entry = (k, v) => `<div><strong>${k}</strong><p>${esc(v)}</p></div>`;
+  let content =
+    entry("Question", r.query) +
+    entry("Baseline answer", r.baseline.answer) +
+    entry("Candidate answer", r.candidate.answer) +
+    entry("CI verdict", names[r.report.status] + " · " + (r.report.failures.join(", ") || outcome(r))) +
+    entry(
+      "Required items",
+      q.retained + " retained among " + q.assessed + " assessed out of " + q.expected + " expected.",
+    );
+  if (s?.forward)
+    content +=
+      entry("Local semantic review", label(s.decision)) +
+      entry("Baseline → candidate", label(s.forward.label) + " · " + percent(s.forward.score)) +
+      entry("Candidate → baseline", label(s.reverse.label) + " · " + percent(s.reverse.score)) +
+      `<small>Both directions need ${percent(s.threshold)} entailment for a likely paraphrase. Model scores are estimates. ${s.advisory ? "The opt-in rule makes this an advisory warning. Strict mode would block." : "The strict decision stands."} ${data.demo ? "These scores were recorded locally when the demo was built." : ""}</small>`;
+  else if (s?.decision === "protected_terms_changed")
+    content += entry("Semantic review", "A protected qualifier or number changed. The strict gate stands.");
+  content += `<small>${data.demo ? "Synthetic FAQ demo" : "Private comparison"} · ContextTrace ${esc(data.version)}</small>`;
+  modal("Run details", content);
+}
+function repair() {
+  const r = current();
+  if (r.report.status === "pass") {
+    if (data.demo) {
+      filter = "all";
+      $("search").value = "";
+      selectRun(0);
+    } else details();
+    return;
+  }
+  let html = `<p>${esc(guidance(r))}</p>`;
+  if (data.demo) {
+    const fix = [
+      "Keep both lines of the eligibility FAQ during compression.",
+      "Restore the ranking limit to two documents.",
+      "Capture the reranking output and retain the full answer.",
+      "Check the paraphrase against the original policy, or restore the exact wording.",
+      "Restore the requirement that the item must be unused.",
+    ][index];
+    html += `<strong>${esc(fix)}</strong><pre>python examples/langchain_stages/run.py --scenario fixed &gt; fixed.json</pre><p>The repaired demo was captured from a fresh pipeline run with both documents and complete answers.</p><button class="primary" id="restore">View repaired run ${icon("arrow")}</button>`;
+  } else
+    html += `<p>Regenerate the candidate in your application. Compare it against the same baseline.</p><pre>contexttrace compare baseline.json candidate.json --ci</pre>`;
+  modal("Review fix", html);
+  if ($("restore"))
+    $("restore").onclick = () => {
+      $("dialog").close();
+      filter = "all";
+      $("search").value = "";
+      selectRun(data.runs.length - 1);
+    };
+}
+function guide() {
+  modal(
+    "Reading the evidence flow",
+    `<p>${data.demo ? "This synthetic FAQ pipeline answers a question about the return window. The eligibility condition can disappear while the answer still earns full support." : "This private dashboard compares the reviewed trace with each regenerated candidate."}</p>
+ <ol><li>Each path tracks one required item. Paths cross when ranking changes the order of documents.</li>
+ <li>Purple means retained. Red marks a missing item. Amber means an exact comparison is unavailable. A dashed link crosses a gap or an earlier loss.</li>
+ <li>Select a stage or a path to inspect the corresponding evidence. Switch to table view for exact states.</li>
+ <li>Review the decision in Run details. Download a redacted summary with Export JSON.</li></ol><small>Keyboard shortcuts · / to search · Escape to close dialogs</small>`,
+  );
+}
+function download(object, name) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(object, null, 2) + "\n"], { type: "application/json" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+function feedback() {
+  const elapsed = Math.round((performance.now() - started) / 1000);
+  modal(
+    "Review this decision",
+    `<p>Would you make the same merge decision? This review stays on your device. Download it to share with the maintainer.</p>
+ <label>Your verdict<select id="judgment"><option value="">Choose a verdict</option><option>Block</option><option>Request review</option><option>Pass</option><option>Unsure</option></select></label>
+ <label>Which step needs attention?<select id="location"><option>Unsure</option>${current()
+   .candidate.columns.map((c, i) => `<option value="step-${i}">${esc(c.name)}</option>`)
+   .join("")}<option>None</option><option>Unobserved interval</option></select></label>
+ <label>Notes (optional)<textarea maxlength="1000" id="notes" placeholder="What helped or confused you?"></textarea></label><small>Keep private details out of notes. This file includes the run number, verdicts, stage index, time until opening this form and anything you type.</small>
+ <button class="primary" id="saveReview" disabled>${icon("download")} Download review</button>`,
+  );
+  $("judgment").onchange = () => {
+    $("saveReview").disabled = !$("judgment").value;
+  };
+  $("saveReview").onclick = () => {
+    download(
+      {
+        schema_version: "1.0",
+        demo: data.demo,
+        run: index + 1,
+        status: current().report.status,
+        review: $("judgment").value,
+        stage: $("location").value,
+        seconds_to_open: elapsed,
+        notes: $("notes").value,
+      },
+      `contexttrace-review-${runNumber(index)}.json`,
+    );
+    $("dialog").close();
+  };
+}
+function rail(open) {
+  document.body.classList.toggle("open", open);
+  $("scrim").hidden = !open;
+  if (open) $("search").focus();
+}
+$("menu").onclick = () => rail(true);
+$("scrim").onclick = $("closeRail").onclick = () => rail(false);
+$("search").oninput = drawRail;
+$("filters").onclick = (e) => {
+  const b = e.target.closest("[data-filter]");
+  if (b) {
+    filter = b.dataset.filter;
+    drawRail();
+  }
+};
+$("runs").onclick = (e) => {
+  const b = e.target.closest("[data-run]");
+  if (b) selectRun(Number(b.dataset.run));
+};
+$("view").onclick = (e) => {
+  if (!e.target.dataset.view) return;
+  view = e.target.dataset.view;
+  stage = Math.max(0, side().columns.length - 1);
+  paint();
+  inspect();
+};
+$("switchView").onclick = () => {
+  table = !table;
+  paint();
+};
+$("plot").onclick = (e) => {
+  const p = e.target.closest("[data-item],[data-stage]");
+  if (!p) return;
+  const i = Number(p.dataset.item ?? active),
+    k = Number(p.dataset.stage ?? side().columns.length - 1);
+  focusItem(i, k);
+};
+$("plot").onkeydown = (e) => {
+  if (["Enter", " "].includes(e.key) && e.target.matches("g[role=button]")) {
+    e.preventDefault();
+    const el = e.target,
+      attr = el.hasAttribute("data-item") ? "data-item" : "data-stage";
+    const sel = `g[role=button][${attr}="${el.getAttribute(attr)}"]`;
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    $("plot").querySelector(sel)?.focus();
+  }
+};
+$("inspection").onclick = (e) => {
+  if (e.target.closest("[data-review]")) details();
+};
+$("closeDialog").onclick = () => $("dialog").close();
+$("dialog").onclick = (e) => {
+  if (e.target === $("dialog")) $("dialog").close();
+};
+$("help").onclick = $("flowHelp").onclick = guide;
+$("feedback").onclick = $("feedback2").onclick = feedback;
+$("details").onclick = details;
+$("fix").onclick = repair;
+$("export").onclick = () => download(current().report, "contexttrace-run-" + runNumber(index) + ".json");
+$("own").onclick = () =>
+  modal(
+    "Use your traces",
+    `<p>Compare a reviewed baseline with one or more freshly captured application traces from the same case.</p><pre>contexttrace dashboard baseline.json candidate.json --out review.html</pre><p>Open the generated HTML locally. Full trace text is embedded. Share the redacted JSON export when you need to keep source data private.</p>`,
+  );
+document.addEventListener("keydown", (e) => {
+  if ($("dialog").open) return;
+  if (e.key === "/" && !e.metaKey && !e.ctrlKey && e.target !== $("search")) {
+    e.preventDefault();
+    if (innerWidth <= 970) rail(true);
+    $("search").focus();
+  }
+  if (e.key === "Escape") {
+    $("search").value = "";
+    drawRail();
+    rail(false);
+    $("search").blur();
+  }
+});
+$("project").innerHTML = data.demo
+  ? `${icon("layer")} Atlas returns <small>Demo</small>`
+  : `${icon("lock")} Private comparison`;
+$("count").textContent = data.runs.length;
+$("version").textContent = "ContextTrace v" + data.version;
+$("privacy").innerHTML =
+  icon("lock", 13) + (data.demo ? "Synthetic data · Runs offline" : "Private report · Contains trace text");
+selectRun(0);
+let w = 0;
+new ResizeObserver(([e]) => {
+  if (w !== e.contentRect.width) {
+    w = e.contentRect.width;
+    paint();
+  }
+}).observe($("plot"));
+</script>
+</body>
+</html>

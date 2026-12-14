@@ -1344,10 +1344,34 @@ def audit_benchmark_command(mode: str, case_set: str, json_output: bool, report:
     return 0
 
 
+@cli.command("dashboard")
+@click.argument("traces", nargs=-1)
+@click.option("--demo", is_flag=True, help="Explore seven synthetic runs without credentials.")
+@click.option("--out", type=click.Path(path_type=Path, dir_okay=False), default=".contexttrace/dashboard.html", show_default=True)
+@click.option("--semantic-model", help="Optional pinned local NLI directory.")
+@click.option("--allow-paraphrases", is_flag=True, help="Warn on likely equivalent FAQ rewrites.")
+def dashboard_command(traces: tuple[str, ...], demo: bool, out: Path,
+                      semantic_model: Optional[str], allow_paraphrases: bool) -> int:
+    """Generate interactive HTML from BASELINE CANDIDATE [CANDIDATE ...]. Contains private trace text."""
+    from contexttrace.dashboard import generate_dashboard
+
+    try:
+        generate_dashboard(out, traces, demo=demo, semantic_model=semantic_model,
+                           allow_paraphrases=allow_paraphrases)
+    except (ValueError, OSError) as exc:
+        raise click.UsageError(str(exc)) from exc
+    click.echo("Open " + out.resolve().as_uri())
+    if not demo:
+        click.echo("Private report includes original text. Share only the redacted JSON export.")
+    return 0
+
+
 @cli.command("compare")
 @click.argument("baseline_json")
 @click.argument("current_json")
 @click.option("--ci", is_flag=True, help="Redact results, write a GitHub summary and fail on regressions or incomplete evidence by default.")
+@click.option("--semantic-model", help="Review isolated FAQ rewrites with the pinned local NLI directory (--ci only).")
+@click.option("--allow-paraphrases", is_flag=True, help="Warn on likely equivalent FAQ rewrites with --semantic-model and default gates.")
 @click.option("--show-ids", is_flag=True, help="Include reviewed public baseline IDs in --ci output.")
 @click.option("--report-only", is_flag=True, help="Warn on --ci policy failures. Input errors still fail.")
 @click.option("--json", "json_output", is_flag=True, help="Print comparison JSON. Redacted with --ci.")
@@ -1359,6 +1383,8 @@ def compare_command(
     baseline_json: str,
     current_json: str,
     ci: bool,
+    semantic_model: Optional[str],
+    allow_paraphrases: bool,
     show_ids: bool,
     report_only: bool,
     json_output: bool,
@@ -1377,7 +1403,10 @@ def compare_command(
         return run_ci(
             baseline_json, current_json, fail_on=fail_on, report_only=report_only,
             show_ids=show_ids, json_output=json_output,
+            semantic_model=semantic_model, allow_paraphrases=allow_paraphrases,
         )
+    if semantic_model or allow_paraphrases:
+        raise click.UsageError("Semantic review requires --ci.")
     if show_ids or report_only:
         raise click.UsageError("--show-ids and --report-only require --ci.")
 

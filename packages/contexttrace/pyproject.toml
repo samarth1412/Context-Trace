@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contexttrace"
-version = "1.5.0.dev0"
+version = "1.6.0.dev0"
 description = "Local-first evidence-chain debugger for RAG and AI agent claim grounding, citation checks, root-cause diagnosis, and regression tests."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -125,6 +125,10 @@ contexttrace = [
     "verify/semantic_core_v2_1/artifacts/*.json",
     "verify/hybrid_v2/*.json",
     "schemas/*.json",
+    "dashboard/*.html",
+    "dashboard/*.css",
+    "dashboard/*.js",
+    "dashboard/*.json",
 ]
 
 [tool.ruff.lint.per-file-ignores]
