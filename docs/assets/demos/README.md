@@ -1,5 +1,23 @@
 # Reproducible demo videos
 
+## Atlas returns in 30 seconds
+
+[Walkthrough](atlas-walkthrough.mp4) · [Captions](atlas-walkthrough.vtt) ·
+[Recording script](../../../scripts/record_walkthrough.py)
+
+The silent clip shows six five-second views. It captures the local product
+page and dashboard in Chrome, then renders the actual comparison results
+from the SDK. The data comes from the synthetic returns policy.
+
+From the repository root with Chrome installed, run
+
+```bash
+python -m pip install ./packages/contexttrace playwright imageio-ffmpeg
+python scripts/record_walkthrough.py
+python scripts/build_trial_kit.py
+python scripts/check_showcase.py
+```
+
 ## ContextTrace in 32 seconds
 
 [![Watch the ContextTrace product film](contexttrace-poster.png)](https://github.com/user-attachments/assets/304681e1-2e00-45cb-afd0-0c27c6400cce)

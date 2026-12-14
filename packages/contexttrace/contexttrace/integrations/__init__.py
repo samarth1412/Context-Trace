@@ -3,6 +3,7 @@ from contexttrace.integrations.langchain import (
     ContextTraceCallbackHandler,
     bind_langchain_evidence_lineage,
 )
+from contexttrace.integrations.langchain_stages import LangChainEvidence, bind_langchain_qa
 from contexttrace.integrations.langgraph import ContextTraceLangGraphTracer
 from contexttrace.integrations.llamaindex import (
     ContextTraceLlamaIndexCallbackHandler,
@@ -11,6 +12,8 @@ from contexttrace.integrations.llamaindex import (
 from contexttrace.integrations.opentelemetry import OpenTelemetryExporter, export_contexttrace_trace
 
 __all__ = [
+    "LangChainEvidence",
+    "bind_langchain_qa",
     "ContextTraceCallbackHandler",
     "ContextTraceFastAPIMiddleware",
     "ContextTraceLangGraphTracer",

@@ -1,21 +1,98 @@
+import asyncio
 import json
 import sqlite3
 import stat
 from contextlib import closing
 
 from contexttrace import (
+    AsyncContextTrace,
     ContextTrace,
     PrivacyPolicy,
+    build_evidence_lineage,
     build_regression_case,
     capture_rag_trace,
     load_json_schema,
 )
 from contexttrace.diagnose import diagnose_payload
+from contexttrace.local import LocalTransport
 from contexttrace.repair import build_repair_plan
 from contexttrace.verify.runner import VerificationLimits, verify_trace, verify_traces
 
 
 PROVENANCE = {"schema_version", "taxonomy_version", "verifier_version", "profile_id"}
+
+
+def _private_chunk():
+    lineage = build_evidence_lineage(
+        source_unit_id="policy",
+        source_text="PRIVATE_PARENT PRIVATE_LINK PRIVATE_SPAN",
+        linked_parts=[{"id": "link", "role": "question", "text": "PRIVATE_LINK"}],
+        material_spans=[{"id": "span", "role": "condition", "text": "PRIVATE_SPAN"}],
+    )
+    return {
+        "id": "policy",
+        "text": "PRIVATE_CHUNK",
+        "metadata": {"safe": "keep", **lineage, "nested": [lineage]},
+    }
+
+
+def _check_redacted(trace, database):
+    chunk = trace["chunks"][0]
+    assert chunk["content"] == "[chunk text redacted]"
+    assert chunk["metadata"]["safe"] == "keep"
+    assert "PRIVATE_" not in json.dumps(trace)
+    with closing(sqlite3.connect(database)) as db:
+        assert "PRIVATE_" not in "".join(db.iterdump())
+
+
+def test_disabled_chunk_text_excludes_lineage_from_storage(tmp_path):
+    db = tmp_path / "local.db"
+    chunk = _private_chunk()
+    client = ContextTrace(storage_path=str(db), log_chunk_text=False, privacy_policy=PrivacyPolicy())
+    with closing(client):
+        with client.trace(query="Demo", metadata=chunk["metadata"]) as trace:
+            trace.log_retrieval([chunk])
+            _check_redacted(trace.fetch(), db)
+            trace.log_context([chunk])
+            _check_redacted(trace.fetch(), db)
+    assert chunk == _private_chunk()
+
+
+def test_async_disabled_chunk_text_excludes_lineage_from_storage(tmp_path):
+    async def run():
+        db = tmp_path / "async.db"
+        client = AsyncContextTrace(storage_path=str(db), log_chunk_text=False)
+        try:
+            async with client.trace(query="Demo") as trace:
+                await trace.log_retrieval([_private_chunk()])
+                _check_redacted(await trace.fetch(), db)
+                await trace.log_context([_private_chunk()])
+                _check_redacted(await trace.fetch(), db)
+        finally:
+            await client.close()
+
+    asyncio.run(run())
+
+
+def test_default_chunk_logging_preserves_lineage(tmp_path):
+    chunk = _private_chunk()
+    with closing(ContextTrace(storage_path=str(tmp_path / "capture.db"))) as client:
+        with client.trace(query="Demo") as trace:
+            trace.log_context([chunk])
+            assert trace.fetch()["chunks"][0]["metadata"] == chunk["metadata"]
+
+
+def test_local_transport_redacts_direct_and_aliased_chunk_payloads(tmp_path):
+    db = tmp_path / "direct.db"
+    transport = LocalTransport(storage_path=str(db), log_chunk_text=False)
+    start = transport.post("/v1/traces/start", {"project": "demo", "query": "Q?"})
+    path = "/v1/traces/" + start["trace_id"]
+    original = {"chunks": [{**_private_chunk(), "page_content": "PRIVATE_ALIAS"}]}
+    sanitized = PrivacyPolicy(log_chunk_text=False).sanitize(path + "/retrieval", original)
+    assert "PRIVATE_" not in json.dumps(sanitized)
+    transport.post(path + "/context", original)
+    _check_redacted(transport.get(path), db)
+    assert original["chunks"][0]["page_content"] == "PRIVATE_ALIAS"
 
 
 class ReverseCipher:

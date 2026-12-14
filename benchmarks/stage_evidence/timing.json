@@ -1,0 +1,11 @@
+{
+  "platform": "Darwin",
+  "arch": "arm64",
+  "python": "3.14.6",
+  "pairs": 100,
+  "p50_ms": 4.574,
+  "p95_ms": 6.207,
+  "peak_python_bytes": 86868,
+  "startup_median_ms": 621.725,
+  "trace_pair_bytes": 171740
+}

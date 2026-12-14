@@ -2,7 +2,31 @@
 
 ContextTrace is local-first. You can trace a RAG pipeline, evaluate citation support, and generate reports without running a backend server.
 
-## 1. Install
+## Reproduce a regression with the release candidate
+
+In a fresh virtual environment at the repository root, run
+
+```bash
+python -m pip install ./packages/contexttrace
+contexttrace quickstart
+```
+
+Open the printed link. Compare the eligibility answer after compression, then
+choose **Review fix** and **View repaired run**. Both answers score 100% on
+the return window. Only the repaired prompt keeps the unused-item rule.
+
+```bash
+cd .contexttrace/quickstart
+contexttrace compare baseline.json candidate.json --ci --show-ids
+contexttrace compare baseline.json fixed.json --ci --show-ids
+```
+
+Run the commands separately. The first comparison should exit 1, the second
+should exit 0. Use `--out DIR` on quickstart to change where the files go.
+The command preserves existing files. Next, [capture your own LangChain
+steps](stage-evidence.md) or [review seven examples](demo/index.html).
+
+## 1. Install the published version for general tracing
 
 ```bash
 pip install contexttrace

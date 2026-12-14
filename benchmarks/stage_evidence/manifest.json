@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "pipelines": ["langchain", "plain"],
+  "sources": [
+    ["returns", "Atlas accepts returns within 30 days.", "Which items qualify?", "The item must be unused.", "Only unused items qualify."],
+    ["access", "Visitors may enter between 9 and 5.", "What must visitors carry?", "A photo ID is required.", "Visitors must carry photo identification."],
+    ["shipping", "Express orders arrive in two days.", "When does express shipping apply?", "Orders must arrive before noon.", "Orders have to be received before midday."]
+  ],
+  "variants": {
+    "keep": null,
+    "reorder": null,
+    "whitespace": null,
+    "split": null,
+    "paraphrase": null,
+    "cut_early": ["rank", ["answer"]],
+    "cut_late": ["assemble", ["answer"]],
+    "remove": ["rank", ["question", "answer"]],
+    "qualifier": ["assemble", ["condition"]],
+    "gap": ["rank", ["answer"]]
+  }
+}

@@ -16,6 +16,7 @@ from contexttrace._version import __version__
 from contexttrace.capture import write_rag_trace
 from contexttrace.capture_endpoint import capture_endpoint_trace, capture_response_trace
 from contexttrace.client import ContextTrace
+from contexttrace.evidence_integrity import integrity_unknown
 from contexttrace.config import ContextTraceConfig, load_config, write_default_config
 from contexttrace.demo import run_demo_dataset, run_groundedness_gap_demo
 from contexttrace.demo_data import list_demo_datasets
@@ -459,7 +460,14 @@ def inspect_command(trace_json: str, json_output: bool, fail_on: tuple[str, ...]
     )
     for issue in integrity["issues"]:
         detail = issue.get("item_role") or issue.get("observed")
-        click.echo("- %s [%s]: %s" % (issue["type"], issue["selected_context_id"], detail))
+        label = issue["selected_context_id"] or issue["source_unit_id"]
+        if issue.get("after_stage"):
+            detail += " (after %s through %s)" % (issue["after_stage"], issue["through_stage"])
+        elif issue.get("transformation"):
+            detail += " at " + issue["transformation"]
+        click.echo("- %s [%s]: %s" % (issue["type"], label, detail))
+    if integrity.get("capture_gaps"):
+        click.echo("Incomplete stage capture: " + ", ".join(integrity["capture_gaps"]))
 
     warnings = result["warnings"]
     if warnings:
@@ -477,11 +485,10 @@ def _inspect_exit_code(result: dict[str, object], fail_on: tuple[str, ...]) -> i
     integrity = result.get("evidence_integrity") or {}
     summary = (integrity.get("summary") or {}) if isinstance(integrity, dict) else {}
     issue_count = int(summary.get("issue_count") or 0) if isinstance(summary, dict) else 0
-    unknown_count = int(summary.get("unknown_contexts") or 0) if isinstance(summary, dict) else 0
     should_fail = (
         "warning" in fail_on and bool(result.get("warnings"))
         or "evidence_integrity" in fail_on and issue_count > 0
-        or "unknown_integrity" in fail_on and unknown_count > 0
+        or "unknown_integrity" in fail_on and integrity_unknown(integrity)
     )
     return 1 if should_fail else 0
 
@@ -492,7 +499,7 @@ def _inspect_exit_code(result: dict[str, object], fail_on: tuple[str, ...]) -> i
 @click.option("--report", is_flag=True, help="Generate a local HTML diagnosis report.")
 @click.option("--out", default=None, help="HTML report path. Implies --report when provided.")
 @click.option("--mode", default="semantic", show_default=True, type=click.Choice(BASIC_VERIFY_MODES), help="RAG evidence scoring mode when the trace has query/answer/contexts.")
-@click.option("--fail-on", multiple=True, help="Fail on any_issue, high_risk, agent_failure, rag_failure, or a specific failure type.")
+@click.option("--fail-on", multiple=True, help="Fail on any_issue, high_risk, agent_failure, rag_failure, evidence_integrity, unknown_integrity, or a specific failure type.")
 @click.option("--generate-test", is_flag=True, help="Write a pytest regression test for the current diagnosis.")
 @click.option("--test-out", default=None, help="Generated pytest path. Defaults to tests/contexttrace/test_<trace>_diagnosis.py.")
 @click.option("--force-test", is_flag=True, help="Overwrite an existing generated pytest file.")
@@ -614,7 +621,7 @@ def repair_command(
 @click.option("--report", is_flag=True, help="Generate a local HTML evidence QA report.")
 @click.option("--out", default=None, help="HTML report path. Implies --report when provided.")
 @click.option("--mode", default="lexical", show_default=True, type=click.Choice(BASIC_VERIFY_MODES), help="Evidence scoring mode.")
-@click.option("--fail-on", multiple=True, help="Fail on high_risk, medium_risk, any_risk, unsupported, should_abstain, audit_failure, or inspect_warning.")
+@click.option("--fail-on", multiple=True, help="Fail on high_risk, medium_risk, any_risk, unsupported, should_abstain, audit_failure, inspect_warning, evidence_integrity, or unknown_integrity.")
 def qa_command(
     trace_json: str,
     corpus_path: Optional[str],
@@ -691,6 +698,7 @@ def suite_group() -> None:
 @click.option("--verifier", default="semantic_v1_calibrated", show_default=True, type=click.Choice(QA_VERIFIERS), help="Verifier saved in the suite. hybrid_v2 is experimental and opt-in.")
 @click.option("--mode", default="lexical", show_default=True, type=click.Choice(BASIC_VERIFY_MODES), help="Evidence scoring mode for baseline QA.")
 @click.option("--corpus", "corpus_path", default=None, help="Optional local corpus directory or file for baseline retrieval/corpus audit.")
+@click.option("--require-integrity", is_flag=True, help="Require baseline evidence and complete coverage on every replay (suite 0.3).")
 def suite_create_command(
     trace_json: tuple[str, ...],
     out: str,
@@ -698,12 +706,14 @@ def suite_create_command(
     verifier: str,
     mode: str,
     corpus_path: Optional[str],
+    require_integrity: bool,
 ) -> int:
     """Create a suite from saved portable RAG trace files."""
 
     try:
         suite = create_suite_from_trace_files(
             trace_json,
+            require_integrity=require_integrity,
             name=name,
             verifier=verifier,
             mode=mode,
@@ -718,6 +728,8 @@ def suite_create_command(
     if suite.get("verifier") == "hybrid_v2":
         click.echo("Verifier: hybrid_v2 (experimental; retained for add and run)")
     click.echo("Policy: saved cases must pass on replay")
+    if require_integrity:
+        click.echo("Evidence: required, including complete capture (suite 0.3)")
     return 0
 
 
@@ -865,7 +877,7 @@ def suite_prune_command(
 @click.option("--report", is_flag=True, help="Generate a local HTML suite report.")
 @click.option("--report-out", default=None, help="HTML report path. Implies --report when provided.")
 @click.option("--mode", default=None, type=click.Choice(BASIC_VERIFY_MODES), help="Evidence scoring mode. Defaults to the suite mode.")
-@click.option("--fail-on", multiple=True, help="Fail on failed_case, regression, unsupported, should_abstain, high_risk, medium_risk, error, or any_failure.")
+@click.option("--fail-on", multiple=True, help="Fail on failed_case, regression, evidence_integrity, new_evidence_loss, unknown_integrity, unsupported, should_abstain, high_risk, medium_risk, error, or any_failure.")
 @click.pass_context
 def suite_run_command(
     ctx: click.Context,
@@ -1332,17 +1344,63 @@ def audit_benchmark_command(mode: str, case_set: str, json_output: bool, report:
     return 0
 
 
+@cli.command("quickstart")
+@click.option("--out", type=click.Path(path_type=Path, file_okay=False),
+              default=".contexttrace/quickstart", show_default=True)
+def quickstart_command(out: Path) -> int:
+    """Reproduce a blocked RAG change and its repair offline, without model keys."""
+    from contexttrace.quickstart import run_example
+
+    try:
+        click.echo(run_example(out))
+    except (ValueError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    return 0
+
+
+@cli.command("dashboard")
+@click.argument("traces", nargs=-1)
+@click.option("--demo", is_flag=True, help="Explore seven synthetic runs without credentials.")
+@click.option("--out", type=click.Path(path_type=Path, dir_okay=False), default=".contexttrace/dashboard.html", show_default=True)
+@click.option("--semantic-model", help="Optional pinned local NLI directory.")
+@click.option("--allow-paraphrases", is_flag=True, help="Warn on likely equivalent FAQ rewrites.")
+def dashboard_command(traces: tuple[str, ...], demo: bool, out: Path,
+                      semantic_model: Optional[str], allow_paraphrases: bool) -> int:
+    """Generate interactive HTML from BASELINE CANDIDATE [CANDIDATE ...]. Contains private trace text."""
+    from contexttrace.dashboard import generate_dashboard
+
+    try:
+        generate_dashboard(out, traces, demo=demo, semantic_model=semantic_model,
+                           allow_paraphrases=allow_paraphrases)
+    except (ValueError, OSError) as exc:
+        raise click.UsageError(str(exc)) from exc
+    click.echo("Open " + out.resolve().as_uri())
+    if not demo:
+        click.echo("Private report includes original text. Share only the redacted JSON export.")
+    return 0
+
+
 @cli.command("compare")
 @click.argument("baseline_json")
 @click.argument("current_json")
-@click.option("--json", "json_output", is_flag=True, help="Print the full comparison result as JSON.")
+@click.option("--ci", is_flag=True, help="Redact results, write a GitHub summary and fail on regressions or incomplete evidence by default.")
+@click.option("--semantic-model", help="Review isolated FAQ rewrites with the pinned local NLI directory (--ci only).")
+@click.option("--allow-paraphrases", is_flag=True, help="Warn on likely equivalent FAQ rewrites with --semantic-model and default gates.")
+@click.option("--show-ids", is_flag=True, help="Include reviewed public baseline IDs in --ci output.")
+@click.option("--report-only", is_flag=True, help="Warn on --ci policy failures. Input errors still fail.")
+@click.option("--json", "json_output", is_flag=True, help="Print comparison JSON. Redacted with --ci.")
 @click.option("--report", is_flag=True, help="Generate a local HTML regression report.")
 @click.option("--out", default=None, help="HTML report path. Implies --report when provided.")
 @click.option("--mode", default="lexical", show_default=True, type=click.Choice(BASIC_VERIFY_MODES), help="Evidence scoring mode for raw trace inputs.")
-@click.option("--fail-on", multiple=True, help="Fail on new_failure, new_unsupported, new_citation_mismatch, should_abstain_flip, support_rate_drop, new_root_cause, or any_regression.")
+@click.option("--fail-on", multiple=True, help="Fail on new_failure, new_unsupported, new_citation_mismatch, should_abstain_flip, support_rate_drop, new_root_cause, new_evidence_loss, evidence_integrity, unknown_integrity, or any_regression.")
 def compare_command(
     baseline_json: str,
     current_json: str,
+    ci: bool,
+    semantic_model: Optional[str],
+    allow_paraphrases: bool,
+    show_ids: bool,
+    report_only: bool,
     json_output: bool,
     report: bool,
     out: Optional[str],
@@ -1350,6 +1408,21 @@ def compare_command(
     fail_on: tuple[str, ...],
 ) -> int:
     """Compare two portable RAG traces or verification JSON outputs."""
+
+    if ci:
+        if report or out or mode != "lexical":
+            raise click.UsageError("--ci supports only the offline lexical mode and excludes HTML reports.")
+        from contexttrace.verify.ci import run_ci
+
+        return run_ci(
+            baseline_json, current_json, fail_on=fail_on, report_only=report_only,
+            show_ids=show_ids, json_output=json_output,
+            semantic_model=semantic_model, allow_paraphrases=allow_paraphrases,
+        )
+    if semantic_model or allow_paraphrases:
+        raise click.UsageError("Semantic review requires --ci.")
+    if show_ids or report_only:
+        raise click.UsageError("--show-ids and --report-only require --ci.")
 
     try:
         result = compare_trace_files(baseline_json, current_json, mode=mode)
@@ -1385,6 +1458,17 @@ def compare_command(
     click.echo("Added claims: %s" % summary["added_claims"])
     click.echo("Removed claims: %s" % summary["removed_claims"])
     click.echo("Changed claims: %s" % summary["changed_claims"])
+    integrity = result["evidence_integrity"]
+    click.echo("Evidence integrity: %s -> %s" % (integrity["baseline_status"], integrity["current_status"]))
+    if integrity["unknown"]:
+        click.echo("Some evidence could not be compared. Check capture coverage.")
+    for label, key in (("New", "new_issues"), ("Resolved", "resolved_issues")):
+        for issue in integrity[key]:
+            click.echo("%s %s [%s]: %s" % (
+                label, issue["type"], issue["source_unit_id"], issue.get("item_id") or issue["selected_context_id"]
+            ))
+    for unit in integrity["unmatched_baseline"]:
+        click.echo("Unknown evidence integrity [%s]: %s" % (unit["source_unit_id"], unit["reason"]))
     click.echo("New root causes: %s" % (", ".join(summary.get("new_root_causes") or []) or "none"))
     if written_report:
         click.echo("Report: %s" % written_report)
@@ -2055,6 +2139,8 @@ def _print_suite_result(
     click.echo("Failed: %s" % summary.get("failed"))
     click.echo("Errors: %s" % summary.get("errors"))
     click.echo("Regressions: %s" % summary.get("regressions"))
+    click.echo("Cases with observed evidence loss: %s" % summary.get("integrity_issue_cases", 0))
+    click.echo("Cases with unknown integrity: %s" % summary.get("unknown_integrity_cases", 0))
     click.echo("Resolved failures: %s" % summary.get("resolved_failures"))
     click.echo("Average support rate: %.3f" % float(summary.get("average_support_rate") or 0.0))
     click.echo("Results: %s" % written_result)

@@ -6,11 +6,48 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/contexttrace?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/contexttrace)
 
-**Local-first evidence-chain forensics for RAG and AI agents.**
+**Catch evidence your RAG pipeline drops, even when the answer still scores 100%.**
 
 ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
 query through retrieved context, answer claims, citations, verdicts, root cause,
 repair guidance, and CI regression tests.
+
+## Explore a regression · 1.6.0rc1
+
+The Atlas assistant still scores 100% on answer support. One clause about
+return eligibility disappears during compression. Follow its path in the
+dashboard, inspect the text and open the repaired run.
+
+[![A missing answer highlighted in the ContextTrace evidence flow](docs/demo/preview.png)](docs/demo/index.html)
+
+**[Watch the 30-second walkthrough](docs/assets/demos/atlas-walkthrough.mp4)** ·
+[Open the offline product tour](docs/index.html) ·
+[Read the engineering case study](docs/evidence-case-study.md) ·
+[Release notes](release/v1.6.0rc1.md)
+
+Open `docs/index.html` locally. To run the example from this checkout, use
+a fresh Python environment. The release candidate is local.
+
+```bash
+python -m pip install ./packages/contexttrace
+contexttrace quickstart
+```
+
+The command creates three portable traces and an interactive review. Replay
+the printed checks to see the regression exit 1 and the repair exit 0.
+Use `contexttrace dashboard --demo --out demo.html` for the full explorer.
+Seven synthetic runs cover a lost answer, a removed document, a capture gap,
+a paraphrase, a reversed condition, split evidence and a repair. For private
+traces, run `contexttrace dashboard baseline.json candidate.json --out review.html`.
+The HTML contains original evidence. Share only the redacted JSON export.
+
+The [public formatter replay](benchmarks/real_world_rag/prompt-results.md)
+tested 120 controlled comparisons on six saved inputs. All 48 losses also
+lowered answer support. The staged check located 32 at an observed step and
+reported 16 across a capture gap. [Prepare a separate reviewer kit](docs/dashboard.md#run-an-independent-trial)
+to collect voluntary usability feedback.
+
+### Earlier walkthrough
 
 [![Watch the 32-second ContextTrace demo: inspect an answer, check its source, and prevent regressions](docs/assets/demos/contexttrace-poster.png)](https://github.com/user-attachments/assets/304681e1-2e00-45cb-afd0-0c27c6400cce)
 
@@ -29,8 +66,74 @@ the failure likely happened, and how to keep it from coming back. It is not a
 hosted dashboard. Traces, reports, judge cache, and SQLite state stay local by
 default.
 
-Latest release: **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
+This candidate builds on **[ContextTrace 1.3.0](https://github.com/samarth1412/Context-Trace/releases/tag/v1.3.0)**,
 tested on Python 3.10 through 3.13.
+
+## Find the step that dropped a condition
+
+The LangChain demo runs the same question through ranking and compression.
+The answer stays supported in each case. The check shows where the evidence changed.
+
+| Pipeline change | Requirements retained | Review result |
+|---|---:|---|
+| Shorten the eligibility FAQ | 3/4 | Block at `compression` |
+| Remove the eligibility document | 2/4 | Block at `rerank` |
+| Skip ranking capture and lose an answer | 3/4 | Block, source → compression interval |
+| Split the question and answer across selected fragments | 4/4 | Pass under unit scope |
+
+```bash
+python -m pip install "./packages/contexttrace[langchain]"
+python examples/langchain_stages/run.py
+```
+
+[Instrument your selector](docs/stage-evidence.md) · [Inspect the 60-pair pilot](benchmarks/stage_evidence/README.md)
+· [Run the demo](examples/langchain_stages/run.py)
+
+## Evidence Regression CI
+
+A developer shortens a returns policy to one sentence. The answer still
+quotes the 30-day window, but the **unused item** condition disappears.
+ContextTrace flags the selection change in the pull request summary.
+
+| Atlas check | Reviewed | [Shortened](examples/evidence_ci/results/regression.md) | [Repaired](examples/evidence_ci/results/fixed.md) | [Capture missing](examples/evidence_ci/results/missing-capture.md) |
+|---|---:|---:|---:|---:|
+| Answer support | 100% | 100% | 100% | 100% |
+| Required evidence retained | 3/3 | 2/3 | 3/3 | Unknown |
+| Requirements assessed | 3/3 | 3/3 | 3/3 | 0/3 |
+| Decision | Baseline | **Block** | **Pass** | **Block** |
+
+Run the complete offline demo from this checkout.
+
+```bash
+python -m pip install ./packages/contexttrace
+bash scripts/demo_evidence_ci.sh
+```
+
+To try each change yourself, run the fictional app directly. The first
+comparison intentionally exits 1. The second runs the repaired selector and exits 0.
+
+```bash
+cd examples/evidence_ci
+python -I pipeline.py --sentences 1 > candidate.json
+contexttrace compare baseline.json candidate.json --ci --show-ids
+python -I pipeline.py --sentences 2 > candidate.json
+contexttrace compare baseline.json candidate.json --ci --show-ids
+```
+
+[Install the PR check](docs/ci.md) · [Try the sample app](examples/evidence_ci) ·
+[Read the redacted JSON](examples/evidence_ci/results/regression.json) ·
+[Release notes](release/v1.4.0.md)
+
+## Privacy and replay fixes · 1.3.1
+
+An answer can keep a perfect support score and
+still fail a regression check when a selector drops a required condition.
+Diagnosis, QA, repair, comparison and endpoint suites use the same captured
+evidence. SDK logging with `log_chunk_text=False` also omits parent text and
+linked excerpts stored in lineage metadata.
+
+Try the [offline regression walkthrough](docs/regression-testing.md) with a
+source install. See the [patch notes](release/v1.3.1.md) for compatibility.
 
 ## What's New In 1.3.0
 
@@ -122,7 +225,7 @@ Instrument a selector or chunker with captured source lineage, then check
 whether it dropped a linked answer, declared qualifier, condition, or value:
 
 ```python
-from contexttrace import build_evidence_lineage, capture_rag_trace
+from contexttrace import build_evidence_lineage, capture_rag_trace, write_rag_trace
 
 source = "Question: When? Answer: After approval."
 lineage = build_evidence_lineage(
@@ -138,6 +241,7 @@ trace = capture_rag_trace(
     answer="After approval.",
     contexts=[{"id": "selected", "text": "Question: When?", "metadata": lineage}],
 )
+write_rag_trace(trace, "trace.json")
 ```
 
 At a framework selection boundary, clone and bind the selected object directly:

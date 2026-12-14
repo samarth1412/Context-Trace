@@ -74,7 +74,7 @@ class LocalNLIJudge:
 
         results: list[tuple[TraceContext, NLIResult]] = []
         for context in contexts:
-            result = self._classify(context.text, claim)
+            result = self.classify_pair(context.text, claim)
             results.append((context, result))
         context, result = _choose_result(results)
         return _to_judge_verdict(
@@ -84,7 +84,8 @@ class LocalNLIJudge:
             model=self.model,
         )
 
-    def _classify(self, premise: str, hypothesis: str) -> NLIResult:
+    def classify_pair(self, premise: str, hypothesis: str) -> NLIResult:
+        """Return the typed directional NLI judgment for a single pair."""
         if self._classifier is not None:
             return self._classifier(premise, hypothesis)
         return local_nli_entailment(

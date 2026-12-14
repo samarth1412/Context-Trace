@@ -37,7 +37,24 @@ retention_days: 30
 metadata_allowlist: request_id,tenant_id
 ```
 
-Use `log_chunk_text: false` or `log_answer_text: false` when traces should preserve metadata and metrics without storing sensitive text.
+### Source text in evidence metadata
+
+In 1.3.1, `log_chunk_text: false` masks chunk content and removes the entire
+`contexttrace_evidence` namespace before the synchronous or asynchronous SDK
+writes a trace. That namespace carries the original parent document and copies
+of declared spans. The setting also applies when replaying an older trace with
+`upload_traces`. A later integrity check on sanitized chunks has no lineage to
+audit. Run it in memory on the original capture if needed.
+
+The setting applies to new writes. Earlier databases may still contain parent
+text in metadata even if chunk logging was disabled. Review existing stores
+and exports before sharing them. Changing the setting leaves prior files intact.
+
+The chunk flag leaves unrelated metadata, queries, answers and user-supplied
+copies under other keys alone. Use a metadata allowlist or strict privacy if
+those fields are sensitive. Portable JSON written with `write_rag_trace`,
+suite files, CLI reports, repair plans and generated tests are separate
+artifacts and can contain the original text. Use synthetic examples for public CI.
 
 `privacy="strict"` covers queries, chunks, answers, citation claims, metadata,
 tool inputs and outputs, event names, and agent errors before they reach local or

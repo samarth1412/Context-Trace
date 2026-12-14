@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from contexttrace.evidence_integrity import INTEGRITY_FIXES, integrity_unknown
 from contexttrace.verify.audit import audit_trace
 from contexttrace.verify.runner import verify_trace
 from contexttrace.verify.schema import RAGTrace, VerificationInputError
@@ -22,7 +23,7 @@ def validate_qa_verifier(verifier: str, *, corpus_path: str | Path | None = None
         )
 
 
-HIGH_RISK_LABELS = {"contradicted", "should_abstain", "corpus_gap", "stale_source"}
+HIGH_RISK_LABELS = {"contradicted", "should_abstain", "corpus_gap", "stale_source", *INTEGRITY_FIXES}
 MEDIUM_RISK_LABELS = {
     "unsupported",
     "partially_supported",
@@ -93,6 +94,12 @@ def qa_failures(result: dict[str, Any], fail_on: tuple[str, ...]) -> list[str]:
             messages.append("audit failure detected")
         elif rule == "inspect_warning" and int(summary.get("inspect_warnings") or 0) > 0:
             messages.append("trace inspection warning detected")
+        elif rule in {"evidence_integrity", "unknown_integrity"}:
+            integrity = (result.get("inspection") or {}).get("evidence_integrity")
+            if rule == "unknown_integrity" and integrity_unknown(integrity):
+                messages.append("evidence integrity unknown")
+            if rule == "evidence_integrity" and (integrity or {}).get("issues"):
+                messages.append("evidence integrity issue detected")
         elif rule not in {
             "any_risk",
             "risk",
@@ -120,7 +127,8 @@ def _summary(
     signals = _risk_signals(inspection, verify_summary, audit_summary)
     risk_score = min(100, sum(int(signal["points"]) for signal in signals))
     risk_level = _risk_level(risk_score)
-    primary_issue = _primary_issue(signals, verify_summary, audit_summary)
+    issues = inspection["evidence_integrity"]["issues"]
+    primary_issue = issues[0]["type"] if issues else _primary_issue(signals, verify_summary, audit_summary)
     return {
         "mode": mode,
         "risk_score": risk_score,
@@ -156,6 +164,8 @@ def _risk_signals(
     audit_summary: dict[str, Any],
 ) -> list[dict[str, Any]]:
     signals: list[dict[str, Any]] = []
+    for issue in inspection["evidence_integrity"]["issues"]:
+        signals.append(_signal(issue["type"], issue["observed"], 50))
     inspect_warnings = len(inspection.get("warnings") or [])
     if inspect_warnings:
         signals.append(
@@ -260,6 +270,10 @@ def _next_actions(
     audit: dict[str, Any] | None,
 ) -> list[str]:
     actions = []
+    for issue in inspection["evidence_integrity"]["issues"]:
+        fix = INTEGRITY_FIXES[issue["type"]]
+        if fix not in actions:
+            actions.append(fix)
     audit_summary = (audit or {}).get("summary") or {}
     for item in audit_summary.get("top_recommended_actions") or []:
         action = str(item.get("action") or "").strip()

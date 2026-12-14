@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "status": "block",
+  "report_only": false,
+  "case": "atlas_returns",
+  "failures": [
+    "verification regression detected"
+  ],
+  "claim_regression": false,
+  "answer_support": {
+    "before": 1.0,
+    "after": 1.0
+  },
+  "requirements": {
+    "expected": 3,
+    "baseline_assessed": 3,
+    "baseline_retained": 3,
+    "assessed": 3,
+    "retained": 2
+  },
+  "unknown": false,
+  "new_losses": 1,
+  "current_issues": 1,
+  "resolved_losses": 0,
+  "findings": [
+    {
+      "change": "new",
+      "code": "material_span_dropped",
+      "stage": "source_node_truncation",
+      "source": "atlas_returns_policy",
+      "item": "unused_condition",
+      "role": "condition"
+    }
+  ]
+}

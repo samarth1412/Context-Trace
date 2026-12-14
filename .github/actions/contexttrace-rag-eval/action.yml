@@ -1,15 +1,30 @@
 name: ContextTrace RAG Eval
-description: Run ContextTrace local CLI eval or benchmark and upload a local HTML report.
+description: Compare captured evidence in a pull request or run a dataset evaluation.
 inputs:
+  mode:
+    description: Use compare for a redacted evidence check or dataset for benchmark and endpoint thresholds.
+    default: dataset
+  baseline_path:
+    description: Repository-relative reviewed trace path at the PR base commit (required for compare).
+    default: ""
+  candidate_path:
+    description: Trace regenerated from the candidate application (required for compare).
+    default: ""
+  report_only:
+    description: Warn on comparison policy failures. Invalid inputs still fail.
+    default: "false"
+  show_ids:
+    description: Include reviewed public case, stage, source and item IDs in comparison output.
+    default: "false"
   dataset_path:
-    description: Path to eval questions or demo dataset.
-    required: true
+    description: Path to eval questions or demo dataset (required for dataset mode).
+    required: false
   endpoint_url:
     description: Optional RAG endpoint URL. When omitted, the action runs local benchmark mode.
     required: false
     default: ""
   fail_on:
-    description: Newline-separated threshold rules such as failure_rate>0.25.
+    description: Newline-separated comparison gates or dataset thresholds. Compare defaults to any_regression and unknown_integrity.
     required: false
     default: ""
   report_path:
@@ -25,6 +40,18 @@ inputs:
     required: false
     default: local
 outputs:
+  status:
+    description: Comparison status (pass, warn, block or error).
+    value: ${{ steps.compare.outputs.status }}
+  new_losses:
+    description: Newly observed evidence issues.
+    value: ${{ steps.compare.outputs.new_losses }}
+  resolved_losses:
+    description: Previously missing evidence now restored.
+    value: ${{ steps.compare.outputs.resolved_losses }}
+  unknown:
+    description: Whether any evidence could not be assessed.
+    value: ${{ steps.compare.outputs.unknown }}
   questions_tested:
     description: Number of questions evaluated.
     value: ${{ steps.metrics.outputs.questions_tested }}
@@ -42,11 +69,36 @@ outputs:
     value: ${{ steps.metrics.outputs.unsupported_claim_rate }}
   report_path:
     description: HTML report path.
-    value: ${{ inputs.report_path }}
+    value: ${{ inputs.mode == 'dataset' && inputs.report_path || '' }}
 runs:
   using: composite
   steps:
+    - name: Validate evaluation mode
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        DATASET: ${{ inputs.dataset_path }}
+      run: |
+        if [[ "$MODE" != compare && ( "$MODE" != dataset || -z "$DATASET" ) ]]; then
+          echo "::error::Specify mode compare or provide dataset_path for dataset mode."
+          exit 2
+        fi
+
+    - name: Compare evidence against the reviewed revision
+      id: compare
+      if: inputs.mode == 'compare'
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && github.sha) || '' }}
+        BASELINE_PATH: ${{ inputs.baseline_path }}
+        CANDIDATE_PATH: ${{ inputs.candidate_path }}
+        FAIL_ON: ${{ inputs.fail_on }}
+        REPORT_ONLY: ${{ inputs.report_only }}
+        SHOW_IDS: ${{ inputs.show_ids }}
+      run: bash "$GITHUB_ACTION_PATH/compare.sh"
+
     - name: Install ContextTrace
+      if: inputs.mode == 'dataset'
       shell: bash
       run: |
         python -m pip install --upgrade pip
@@ -57,27 +109,32 @@ runs:
         fi
 
     - name: Run ContextTrace
+      if: inputs.mode == 'dataset'
       id: run
       shell: bash
       env:
         CONTEXTTRACE_API_KEY: ${{ inputs.openai_api_key }}
         CONTEXTTRACE_JUDGE_PROVIDER: ${{ inputs.judge_provider }}
+        REPORT_PATH: ${{ inputs.report_path }}
+        DATASET: ${{ inputs.dataset_path }}
+        ENDPOINT: ${{ inputs.endpoint_url }}
+        FAIL_ON: ${{ inputs.fail_on }}
       run: |
         set -uo pipefail
-        mkdir -p "$(dirname "${{ inputs.report_path }}")"
+        mkdir -p "$(dirname "$REPORT_PATH")"
         FAIL_ARGS=()
         while IFS= read -r rule; do
           if [ -n "$rule" ]; then
             FAIL_ARGS+=(--fail-on "$rule")
           fi
-        done <<< "${{ inputs.fail_on }}"
+        done <<< "$FAIL_ON"
 
-        if [ -n "${{ inputs.endpoint_url }}" ]; then
+        if [ -n "$ENDPOINT" ]; then
           set +e
           contexttrace eval \
-            --dataset "${{ inputs.dataset_path }}" \
-            --endpoint "${{ inputs.endpoint_url }}" \
-            --report-path "${{ inputs.report_path }}" \
+            --dataset "$DATASET" \
+            --endpoint "$ENDPOINT" \
+            --report-path "$REPORT_PATH" \
             --results-path ".contexttrace/contexttrace-results.json" \
             --summary-path ".contexttrace/contexttrace-summary.md" \
             "${FAIL_ARGS[@]}"
@@ -85,8 +142,8 @@ runs:
         else
           set +e
           contexttrace benchmark \
-            --dataset "${{ inputs.dataset_path }}" \
-            --report-path "${{ inputs.report_path }}" \
+            --dataset "$DATASET" \
+            --report-path "$REPORT_PATH" \
             --output-dir ".contexttrace/benchmark" \
             "${FAIL_ARGS[@]}"
           EXIT_CODE=$?
@@ -96,6 +153,7 @@ runs:
         echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
     - name: Collect metrics
+      if: inputs.mode == 'dataset'
       id: metrics
       shell: bash
       run: |
@@ -117,32 +175,46 @@ runs:
         PY
 
     - name: Write GitHub summary
+      if: inputs.mode == 'dataset'
       shell: bash
+      env:
+        QUESTIONS: ${{ steps.metrics.outputs.questions_tested }}
+        SCORE: ${{ steps.metrics.outputs.reliability_score }}
+        FAILURE_RATE: ${{ steps.metrics.outputs.failure_rate }}
+        SUPPORT: ${{ steps.metrics.outputs.citation_support }}
+        UNSUPPORTED: ${{ steps.metrics.outputs.unsupported_claim_rate }}
+        TOP_FAILURES: ${{ steps.metrics.outputs.top_failures }}
+        EXIT_CODE: ${{ steps.run.outputs.exit_code }}
+        REPORT_PATH: ${{ inputs.report_path }}
       run: |
         {
           echo "# ContextTrace RAG Eval"
           echo
-          echo "- Questions tested: ${{ steps.metrics.outputs.questions_tested }}"
-          echo "- Reliability score: ${{ steps.metrics.outputs.reliability_score }}"
-          echo "- Failure rate: ${{ steps.metrics.outputs.failure_rate }}"
-          echo "- Citation support: ${{ steps.metrics.outputs.citation_support }}"
-          echo "- Unsupported claim rate: ${{ steps.metrics.outputs.unsupported_claim_rate }}"
-          echo "- Top failures: ${{ steps.metrics.outputs.top_failures }}"
-          if [ "${{ steps.run.outputs.exit_code }}" = "0" ]; then
+          echo "- Questions tested: $QUESTIONS"
+          echo "- Reliability score: $SCORE"
+          echo "- Failure rate: $FAILURE_RATE"
+          echo "- Citation support: $SUPPORT"
+          echo "- Unsupported claim rate: $UNSUPPORTED"
+          echo "- Top failures: $TOP_FAILURES"
+          if [ "$EXIT_CODE" = "0" ]; then
             echo "- Status: pass"
           else
             echo "- Status: fail"
           fi
           echo
-          echo "HTML report: \`${{ inputs.report_path }}\`"
+          echo "HTML report: \`$REPORT_PATH\`"
         } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Upload HTML report
+      if: inputs.mode == 'dataset'
       uses: actions/upload-artifact@v4
       with:
         name: contexttrace-report
         path: ${{ inputs.report_path }}
 
     - name: Apply threshold status
+      if: inputs.mode == 'dataset'
       shell: bash
-      run: exit "${{ steps.run.outputs.exit_code }}"
+      env:
+        EXIT_CODE: ${{ steps.run.outputs.exit_code }}
+      run: exit "$EXIT_CODE"

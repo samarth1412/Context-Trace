@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>ContextTrace · Evidence explorer</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<header>
+  <button class="bare mobile" id="menu" aria-label="Open comparisons" data-icon="menu"></button>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed"/><path d="m4 18 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round"/><path d="m4 25 14 8 14-8" stroke="#9484fc" stroke-width="4" stroke-linejoin="round"/></svg>ContextTrace</div>
+  <div id="project"></div>
+  <div class="tools">
+    <button id="help" class="bare" aria-label="Guide" data-icon="book"><span>Guide</span></button>
+    <button id="feedback" class="bare" aria-label="Give feedback" data-icon="message"><span>Feedback</span></button>
+    <button id="export" class="outlined" aria-label="Export redacted JSON" data-icon="download"><span>Export JSON</span></button>
+  </div>
+</header>
+<div id="scrim" hidden></div>
+<aside id="rail" aria-label="Comparison runs">
+  <div class="rail-head"><strong>Comparisons</strong><span id="count"></span><button class="bare mobile" id="closeRail" aria-label="Close comparisons" data-icon="close"></button></div>
+  <div class="search"><i data-icon="search"></i><input id="search" aria-label="Find a run" type="search" placeholder="Search runs…"><kbd>/</kbd></div>
+  <div id="filters"></div>
+  <nav id="runs" aria-label="Choose a run"></nav>
+  <div class="rail-foot"><button class="bare" id="own" data-icon="terminal">Use your traces</button><small id="version"></small></div>
+</aside>
+<main>
+  <div class="heading">
+    <div><div class="eyebrow" id="crumb"></div><div class="title"><h1 id="title"></h1><span id="badge"></span></div></div>
+    <div class="actions"><button id="details" class="outlined" data-icon="file">Run details</button><button id="fix" class="primary"></button></div>
+  </div>
+  <section class="stats" id="stats" aria-label="Run metrics"></section>
+  <section class="card" id="chart">
+    <div class="section-head"><h2>Evidence flow</h2><button class="bare help" aria-label="How to read evidence flow" data-icon="info" id="flowHelp"></button>
+      <div class="toggle" id="view"><button data-view="baseline">Baseline</button><button data-view="candidate">Candidate</button></div>
+    </div>
+    <div id="plot" tabindex="0" aria-label="Evidence paths by processing stage"></div>
+    <div class="chart-foot"><div id="legend"></div><button class="bare" id="switchView"></button></div>
+  </section>
+  <section class="card inspect" id="inspection" aria-label="Inspect a requirement"></section>
+  <div class="bottom"><span id="privacy"></span><button class="bare" id="feedback2">Review this decision <i data-icon="arrow"></i></button></div>
+</main>
+<dialog id="dialog" aria-labelledby="modalTitle">
+  <div class="section-head"><h2 id="modalTitle"></h2><button class="bare" data-icon="close" aria-label="Close" id="closeDialog"></button></div>
+  <div id="modalContent"></div>
+</dialog>
+<div class="sr" role="status" id="status"></div>
+<script type="application/json" id="payload">/* DATA */</script>
+<script>/* APP */</script>
+</body>
+</html>

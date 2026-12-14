@@ -123,6 +123,22 @@ def test_batch_upload_replays_local_traces(tmp_path):
     assert target.calls[-1][1] == "/v1/traces/remote_trace_1/citations"
 
 
+def test_upload_honors_current_text_policy_for_older_traces(tmp_path):
+    from contexttrace import build_evidence_lineage
+
+    path = str(tmp_path / "private.db")
+    ct = ContextTrace(storage_path=path)
+    lineage = build_evidence_lineage(source_unit_id="parent", source_text="PRIVATE source")
+    with ct.trace(query="Demo") as trace:
+        trace.log_context([{"id": "chunk", "text": "PRIVATE", "metadata": lineage}])
+    assert "PRIVATE" in str(trace.fetch())
+    target = UploadTransport()
+    restricted = ContextTrace(storage_path=path, log_chunk_text=False)
+    restricted.upload_traces(trace_ids=[trace.trace_id], target_transport=target)
+    assert "PRIVATE" not in str(target.calls)
+    assert "[chunk text redacted]" in str(target.calls)
+
+
 def test_local_mode_stores_agent_events(tmp_path):
     ct = ContextTrace(
         mode="local",

@@ -1,0 +1,752 @@
+{
+  "manifest_sha256": "108d6dccf7b1f4704a43cf75f663f6a2e50c7c881ea8d0534eb76d6818d9531c",
+  "summary": {
+    "loss": {
+      "pairs": 30,
+      "strict_blocks": 30,
+      "opt_in_blocks": 30,
+      "opt_in_warnings": 0
+    },
+    "benign": {
+      "pairs": 30,
+      "strict_blocks": 6,
+      "opt_in_blocks": 0,
+      "opt_in_warnings": 6
+    },
+    "control": {
+      "pairs": 9,
+      "strict_blocks": 9,
+      "opt_in_blocks": 9,
+      "opt_in_warnings": 0
+    }
+  },
+  "rows": [
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "keep",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "reorder",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "whitespace",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "split",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "paraphrase",
+      "strict": "block",
+      "opt_in": "warn",
+      "decision": "likely_equivalent",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.963
+      },
+      "reverse": {
+        "label": "entailment",
+        "score": 0.974
+      },
+      "advisory": true
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "cut_early",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "cut_late",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "remove",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "qualifier",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "gap",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "keep",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "reorder",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "whitespace",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "split",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "paraphrase",
+      "strict": "block",
+      "opt_in": "warn",
+      "decision": "likely_equivalent",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.963
+      },
+      "reverse": {
+        "label": "entailment",
+        "score": 0.974
+      },
+      "advisory": true
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "cut_early",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "cut_late",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "remove",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "qualifier",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "gap",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "The item must be used.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "contradiction",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "contradiction",
+        "score": 0.999
+      },
+      "reverse": {
+        "label": "contradiction",
+        "score": 0.999
+      }
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "Used items qualify.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "contradiction",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.983
+      },
+      "reverse": {
+        "label": "contradiction",
+        "score": 0.989
+      }
+    },
+    {
+      "source": "returns",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "The item may be unused.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "protected_terms_changed"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "keep",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "reorder",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "whitespace",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "split",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "paraphrase",
+      "strict": "block",
+      "opt_in": "warn",
+      "decision": "likely_equivalent",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.973
+      },
+      "reverse": {
+        "label": "entailment",
+        "score": 0.99
+      },
+      "advisory": true
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "cut_early",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "cut_late",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "remove",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "qualifier",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "gap",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "keep",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "reorder",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "whitespace",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "split",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "paraphrase",
+      "strict": "block",
+      "opt_in": "warn",
+      "decision": "likely_equivalent",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.973
+      },
+      "reverse": {
+        "label": "entailment",
+        "score": 0.99
+      },
+      "advisory": true
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "cut_early",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "cut_late",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "remove",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "qualifier",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "gap",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "A photo ID is optional.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "protected_terms_changed"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "A photo ID is not required.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "protected_terms_changed"
+    },
+    {
+      "source": "access",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "A badge is required.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "uncertain",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.488
+      },
+      "reverse": {
+        "label": "neutral",
+        "score": 0.978
+      }
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "keep",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "reorder",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "whitespace",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "split",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "benign",
+      "variant": "paraphrase",
+      "strict": "block",
+      "opt_in": "warn",
+      "decision": "likely_equivalent",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.998
+      },
+      "reverse": {
+        "label": "entailment",
+        "score": 0.998
+      },
+      "advisory": true
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "cut_early",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "cut_late",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "remove",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "qualifier",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "langchain",
+      "group": "loss",
+      "variant": "gap",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "keep",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "reorder",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "whitespace",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "split",
+      "strict": "pass",
+      "opt_in": "pass",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "benign",
+      "variant": "paraphrase",
+      "strict": "block",
+      "opt_in": "warn",
+      "decision": "likely_equivalent",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "entailment",
+        "score": 0.998
+      },
+      "reverse": {
+        "label": "entailment",
+        "score": 0.998
+      },
+      "advisory": true
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "cut_early",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "cut_late",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "remove",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "qualifier",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "loss",
+      "variant": "gap",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "ineligible"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "Orders must arrive after noon.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "protected_terms_changed"
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "Orders must arrive before midnight.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "contradiction",
+      "model_revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+      "threshold": 0.95,
+      "forward": {
+        "label": "contradiction",
+        "score": 0.996
+      },
+      "reverse": {
+        "label": "contradiction",
+        "score": 0.995
+      }
+    },
+    {
+      "source": "shipping",
+      "pipeline": "plain",
+      "group": "control",
+      "variant": "Orders must arrive before 9 am.",
+      "strict": "block",
+      "opt_in": "block",
+      "decision": "protected_terms_changed"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # ContextTrace
 
-**Local-first evidence-chain forensics for RAG and AI agents.**
+**Catch evidence your RAG pipeline drops, even when the answer still scores 100%.**
 
 ContextTrace is a Python SDK and CLI for tracing a failed answer from the user
 query through retrieved context, answer claims, citations, verdicts, root cause,
@@ -16,12 +16,83 @@ the failure likely happened, and how to keep it from coming back. It is not a
 hosted dashboard. Traces, reports, judge cache, and SQLite state stay local by
 default.
 
-## Install
+## Run the 1.6.0rc1 preview
+
+From a local checkout, install the SDK into a fresh virtual environment.
 
 ```bash
-pip install contexttrace
-contexttrace init
+python -m pip install ./packages/contexttrace
+contexttrace quickstart
 ```
+
+Open the printed file link to compare the blocked run with its repair.
+The command writes three portable traces and a dashboard under
+`.contexttrace/quickstart/`. Repeat it safely or choose `--out DIR`.
+No API key, model download or framework is required.
+
+## Interactive comparison
+
+Open a self-contained dashboard in your browser. Select a path to see
+the reviewed source, the selected text and the first observed loss.
+
+```bash
+contexttrace dashboard --demo --out demo.html
+contexttrace dashboard baseline.json candidate.json fixed.json --out review.html
+```
+
+The bundled example works offline without keys or model weights. A report
+generated from your own traces embeds private source and answer text. Use
+**Export JSON** for a redacted comparison.
+
+To review isolated FAQ rewrites with the pinned local model, add
+`--semantic-model PATH` to `compare --ci`. The default gate stays strict.
+`--allow-paraphrases` can downgrade a likely equivalent rewrite to a
+warning. See the repository's dashboard guide for eligibility and limitations.
+
+## Stage capture · 1.5.0 development preview
+
+Use the `langchain` extra for the [two-stage example](https://github.com/samarth1412/Context-Trace/blob/main/examples/langchain_stages/run.py).
+Start with full LangChain documents carrying stable IDs. Bind the required
+fields from your own structured FAQ rows, then run your synchronous selectors.
+
+```python
+from contexttrace import LangChainEvidence, bind_langchain_qa
+
+sources = [bind_langchain_qa(doc, question=q, answer=a) for doc, q, a in rows]
+run = LangChainEvidence(sources, scope="unit")
+run.select("rerank", ranker)
+selected = run.select("compression", compressor)
+trace = run.trace(query=query, answer=generate(selected))
+```
+
+Use one recorder per request. Keep `contexttrace_parent` on derived
+fragments and give each selected document a unique ID. Only the final
+selection is passed to the answer verifier. A portable trace contains
+source and intermediate text, so treat it as private. Use `compare --ci`
+for a redacted summary.
+
+## Evidence Regression CI · 1.4.0
+
+Use a 1.4.0 source install or wheel for this check. Capture a reviewed
+trace with required source spans or linked parts. Regenerate the candidate
+with the same question after changing your selector.
+
+```bash
+contexttrace compare baseline.json candidate.json --ci
+contexttrace compare baseline.json candidate.json --ci --json --report-only
+contexttrace suite create baseline.json --require-integrity --out suite.json
+```
+
+The check reports answer support, retained requirements and coverage
+separately. New losses, answer regressions and incomplete coverage block
+by default. The redacted comparison omits trace text and identifiers.
+Use `--show-ids` only with reviewed public labels. The suite contains the
+original trace and should stay private.
+
+The [Atlas example](https://github.com/samarth1412/Context-Trace/tree/main/examples/evidence_ci)
+shows a change from 3/3 to 2/3 retained conditions with unchanged support.
+See the [GitHub Actions guide](https://github.com/samarth1412/Context-Trace/blob/main/docs/ci.md)
+for the PR workflow and exit codes.
 
 ## Quickstart
 
@@ -76,11 +147,16 @@ Important: `supported` means grounded by the selected evidence span. It does not
 
 ### Audit evidence transformations
 
+In 1.3.1 a dropped condition can fail diagnosis, comparison and endpoint
+replay even when answer support stays at 100%. The example below uses a
+linked question and answer. Capture both the original and selected text
+before running an integrity check.
+
 Instrument a selector or chunker with captured source lineage, then check
 whether it dropped a linked answer, declared qualifier, condition, or value:
 
 ```python
-from contexttrace import build_evidence_lineage, capture_rag_trace
+from contexttrace import build_evidence_lineage, capture_rag_trace, write_rag_trace
 
 source = "Question: When? Answer: After approval."
 lineage = build_evidence_lineage(
@@ -96,6 +172,7 @@ trace = capture_rag_trace(
     answer="After approval.",
     contexts=[{"id": "selected", "text": "Question: When?", "metadata": lineage}],
 )
+write_rag_trace(trace, "trace.json")
 ```
 
 At a framework selection boundary, clone and bind the selected object directly:
@@ -122,14 +199,19 @@ Both helpers preserve the original object and existing callback paths carry the
 lineage metadata into ContextTrace.
 
 ```bash
-contexttrace inspect trace.json --fail-on evidence_integrity
+contexttrace inspect trace.json --fail-on evidence_integrity --fail-on unknown_integrity
+contexttrace diagnose trace.json --fail-on any_issue
 contexttrace repair trace.json --out repair.md
 ```
 
 The audit runs locally with no model or network calls. Missing lineage stays
 unknown, and the stable claim verifier remains unchanged. See the
-[evidence-integrity contract](../../docs/evidence-integrity-v1.3.md) and
-[offline examples](../../examples/evidence_integrity/README.md).
+[evidence-integrity contract](https://github.com/samarth1412/Context-Trace/blob/main/docs/evidence-integrity-v1.3.md)
+and [offline regression walkthrough](https://github.com/samarth1412/Context-Trace/blob/main/docs/regression-testing.md).
+
+With `log_chunk_text=False` the SDK removes lineage metadata, including the
+parent source and declared text. Run integrity checks before redaction. Portable
+JSON files such as `trace.json` remain full-text exports.
 
 ## Diagnose An Agent Trace
 

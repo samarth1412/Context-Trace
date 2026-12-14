@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
+from contexttrace.evidence_integrity import EVIDENCE_METADATA_KEY
+
 
 class TextCipher(Protocol):
     """Optional application-provided encryption-at-rest integration."""
@@ -30,6 +32,7 @@ class PrivacyPolicy:
     hash_only: bool = False
     hash_salt: str = ""
     cipher: TextCipher | None = field(default=None, repr=False, compare=False)
+    log_chunk_text: bool = True
 
     def __post_init__(self) -> None:
         if self.profile not in {"standard", "strict"}:
@@ -59,7 +62,7 @@ class PrivacyPolicy:
         )
 
     def sanitize(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
-        value = _copy(payload)
+        value = _copy(payload, keep_lineage=self.log_chunk_text)
         if path == "/v1/traces/start":
             value["query"] = self.protect_text(value.get("query"), field="query")
             value["metadata"] = self.protect_metadata(value.get("metadata"))
@@ -76,10 +79,14 @@ class PrivacyPolicy:
                 for identifier_key in ("chunk_id", "id", "source_chunk_id"):
                     if identifier_key in chunk:
                         chunk[identifier_key] = self.protect_identifier(chunk.get(identifier_key))
-                chunk["content"] = self.protect_text(
-                    chunk.get("content") or chunk.get("text") or chunk.get("page_content"),
-                    field="chunk text",
+                content = chunk.get("content") or chunk.get("text") or chunk.get("page_content")
+                chunk["content"] = (
+                    self.protect_text(content, field="chunk text")
+                    if self.log_chunk_text else "[chunk text redacted]"
                 )
+                for alias in ("text", "page_content"):
+                    if alias in chunk:
+                        chunk[alias] = chunk["content"]
                 if "source" in chunk:
                     chunk["source"] = self.protect_text(chunk.get("source"), field="source")
                 chunk["metadata"] = self.protect_metadata(chunk.get("metadata"))
@@ -205,13 +212,17 @@ class AsyncPrivacyTransport:
         return result
 
 
-def _copy(value: Any) -> Any:
+def _copy(value: Any, *, keep_lineage: bool) -> Any:
+    # Lineage embeds the parent and all declared excerpts. Omit the whole
+    # namespace so a redaction placeholder cannot be mistaken for evidence.
     if isinstance(value, dict):
-        return {str(key): _copy(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_copy(item) for item in value]
-    if isinstance(value, tuple):
-        return [_copy(item) for item in value]
+        return {
+            str(key): _copy(item, keep_lineage=keep_lineage)
+            for key, item in value.items()
+            if keep_lineage or key != EVIDENCE_METADATA_KEY
+        }
+    if isinstance(value, (list, tuple)):
+        return [_copy(item, keep_lineage=keep_lineage) for item in value]
     return value
 
 

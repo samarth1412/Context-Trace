@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from contexttrace.contracts import REPAIR_PLAN_SCHEMA_VERSION, artifact_provenance
-from contexttrace.evidence_integrity import audit_evidence_integrity
+from contexttrace.evidence_integrity import INTEGRITY_FIXES
 
 from contexttrace.diagnose import DiagnoseInputError, diagnose_trace_file
 from contexttrace.verify.qa import qa_trace
@@ -17,19 +17,19 @@ REPAIR_SCHEMA_VERSION = REPAIR_PLAN_SCHEMA_VERSION
 _ACTION_TEMPLATES: dict[str, list[tuple[str, str]]] = {
     "linked_part_dropped": [
         (
-            "Preserve the complete linked source unit through context selection.",
+            INTEGRITY_FIXES["linked_part_dropped"],
             "The selected text retained one required part while dropping another part from the same captured source unit.",
         ),
     ],
     "material_span_dropped": [
         (
-            "Preserve the declared material span or reject the shortened selection.",
+            INTEGRITY_FIXES["material_span_dropped"],
             "A captured qualifier, condition, or value was present before selection and absent afterward.",
         ),
     ],
     "selected_text_not_in_source": [
         (
-            "Repair or recapture source lineage before relying on the selected context.",
+            INTEGRITY_FIXES["selected_text_not_in_source"],
             "The selected text is not a normalized verbatim span of its claimed captured source unit.",
         ),
     ],
@@ -182,16 +182,10 @@ def build_repair_plan(
         raise RepairInputError(str(exc)) from exc
 
     qa = None
-    integrity = None
-    trace = None
-    try:
-        trace = load_trace_file(source_path)
-        integrity = audit_evidence_integrity(trace)
-    except VerificationInputError:
-        pass
+    integrity = diagnosis.get("evidence_integrity")
     if corpus_path is not None:
         try:
-            trace = trace or load_trace_file(source_path)
+            trace = load_trace_file(source_path)
             qa = qa_trace(
                 trace,
                 trace_path=str(source_path),
@@ -218,6 +212,7 @@ def build_repair_plan(
         mode=mode,
         suite_path=Path(suite_path),
         trace_type=str(diagnosis.get("trace_type") or "trace"),
+        require_integrity=bool(integrity and integrity["summary"]["assessed_contexts"]),
     )
     trace_type = str(diagnosis.get("trace_type") or "trace")
     verification_policy = (
@@ -303,6 +298,10 @@ def render_repair_plan(plan: dict[str, Any]) -> str:
             lines.append("Selected context: `%s`" % item["selected_context_id"])
         if item.get("source_unit_id"):
             lines.append("Captured source unit: `%s`" % item["source_unit_id"])
+        if item.get("after_stage"):
+            lines.append("Loss occurred after `%s` through `%s`." % (item["after_stage"], item["through_stage"]))
+        elif item.get("transformation"):
+            lines.append("Selection stage: `%s`" % item["transformation"])
         if item.get("missing_item_id"):
             lines.append("Missing captured item: `%s`" % item["missing_item_id"])
         if item.get("missing_item_role"):
@@ -437,6 +436,9 @@ def _repair_evidence(
                 "selected_context_id": issue.get("selected_context_id"),
                 "source_unit_id": issue.get("source_unit_id"),
                 "missing_item_id": issue.get("item_id"),
+                "transformation": issue.get("transformation"),
+                "after_stage": issue.get("after_stage"),
+                "through_stage": issue.get("through_stage"),
                 "missing_item_role": issue.get("item_role"),
                 "missing_text": issue.get("missing_text"),
             }
@@ -463,6 +465,8 @@ def _repair_evidence(
         )
     audited_claims = {str(item.get("claim") or "") for item in evidence}
     for finding in diagnosis.get("findings") or []:
+        if finding.get("source") == "evidence_integrity":
+            continue  # Already listed with the original captured excerpt above.
         claim = str(finding.get("claim") or "")
         if finding.get("source") == "rag" and claim in audited_claims:
             continue
@@ -487,6 +491,7 @@ def _verification_commands(
     mode: str,
     suite_path: Path,
     trace_type: str,
+    require_integrity: bool,
 ) -> list[dict[str, str]]:
     trace_arg = _quote(trace_path)
     diagnosis_command = {
@@ -496,7 +501,9 @@ def _verification_commands(
     commands = [
         {
             "stage": "Re-check captured evidence transformations",
-            "command": "contexttrace inspect %s --fail-on evidence_integrity" % trace_arg,
+            "command": "contexttrace inspect %s%s --fail-on evidence_integrity" % (
+                trace_arg, " --fail-on unknown_integrity" if require_integrity else "",
+            ),
         },
         diagnosis_command,
     ]

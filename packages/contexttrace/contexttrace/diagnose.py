@@ -5,6 +5,12 @@ from pathlib import Path
 from typing import Any
 
 from contexttrace.contracts import DIAGNOSIS_SCHEMA_VERSION, artifact_provenance
+from contexttrace.evidence_integrity import (
+    INTEGRITY_FIXES,
+    audit_evidence_integrity,
+    integrity_findings,
+    integrity_unknown,
+)
 
 from contexttrace.verify.runner import verify_trace
 from contexttrace.verify.schema import RAGTrace, TraceCitation, TraceContext, VerificationInputError, load_trace
@@ -68,7 +74,19 @@ def diagnose_payload(payload: dict[str, Any], *, mode: str = "semantic", trace_p
     agent_result = _diagnose_agent_payload(payload)
 
     trace_type = _trace_type(rag_result, agent_result)
-    findings = _findings(rag_result, agent_result)
+    integrity = audit_evidence_integrity(rag_trace) if rag_trace is not None else None
+    findings = [
+        {
+            **issue,
+            "id": "integrity_%s" % index,
+            "source": "evidence_integrity",
+            "reason": issue["observed"],
+            "evidence": issue["selected_context_id"],
+            "suggested_fix": INTEGRITY_FIXES[issue["type"]],
+        }
+        for index, issue in enumerate(integrity_findings(integrity), start=1)
+    ]
+    findings.extend(_findings(rag_result, agent_result))
     failure_types = _failure_types(rag_result, findings)
     summary = _summary(trace_type, rag_result, agent_result, findings, failure_types)
 
@@ -79,6 +97,7 @@ def diagnose_payload(payload: dict[str, Any], *, mode: str = "semantic", trace_p
         "summary": summary,
         "findings": findings,
         "rag": rag_result,
+        "evidence_integrity": integrity,
         "agent": agent_result,
         "next_actions": _next_actions(summary, findings),
     }
@@ -99,11 +118,17 @@ def diagnose_failures(result: dict[str, Any], fail_on: tuple[str, ...]) -> list[
             messages.append("high-risk diagnosis finding detected")
         elif rule == "agent_failure" and any(str(item.get("source")) == "agent" for item in findings):
             messages.append("agent failure detected")
-        elif rule == "rag_failure" and any(str(item.get("source")) == "rag" for item in findings):
+        elif rule == "rag_failure" and any(item.get("source") in {"rag", "evidence_integrity"} for item in findings):
             messages.append("RAG failure detected")
+        elif rule == "evidence_integrity":
+            if (result.get("evidence_integrity") or {}).get("issues"):
+                messages.append("evidence integrity issue detected")
+        elif rule == "unknown_integrity":
+            if integrity_unknown(result.get("evidence_integrity")):
+                messages.append("evidence integrity unknown")
         elif rule in failure_types:
             messages.append("%s detected" % rule)
-        elif rule not in {"any", "any_issue", "failure", "high_risk", "agent_failure", "rag_failure"}:
+        elif rule not in INTEGRITY_FIXES and rule not in {"any", "any_issue", "failure", "high_risk", "agent_failure", "rag_failure"}:
             messages.append("unknown --fail-on rule %s" % raw_rule)
     return messages
 
@@ -592,6 +617,8 @@ def _next_actions(summary: dict[str, Any], findings: list[dict[str, Any]]) -> li
     if summary.get("status") == "passed":
         return ["Add this trace to a regression suite if it covers an important workflow."]
     actions = []
+    if any(item.get("source") == "evidence_integrity" for item in findings):
+        actions.append("Restore the captured evidence, recapture the trace and check it with contexttrace inspect.")
     if any(item.get("source") == "agent" for item in findings):
         actions.append("Add a regression test that replays the agent trace and fails when final_answer contradicts tool_result.")
     if any(item.get("source") == "rag" for item in findings):

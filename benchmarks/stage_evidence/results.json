@@ -1,0 +1,1200 @@
+{
+  "manifest_sha256": "108d6dccf7b1f4704a43cf75f663f6a2e50c7c881ea8d0534eb76d6818d9531c",
+  "pairs": 60,
+  "summary": {
+    "substring": {
+      "blocked_losses": 30,
+      "blocked_clean": 6,
+      "exact_stage_and_items": 24
+    },
+    "stages": {
+      "blocked_losses": 30,
+      "blocked_clean": 6,
+      "exact_stage_and_items": 24,
+      "unknown_pairs": 12,
+      "confirmed_losses": 24
+    },
+    "inspect_1_3": {
+      "blocked_losses": 24,
+      "blocked_clean": 12,
+      "exact_stage_and_items": null
+    },
+    "claims_1_3": {
+      "blocked_losses": 0,
+      "blocked_clean": 0,
+      "exact_stage_and_items": null
+    }
+  },
+  "rows": [
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "keep",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "reorder",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "whitespace",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "split",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "paraphrase",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "cut_early",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "rank"
+      },
+      "direct": {
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "cut_late",
+      "loss": true,
+      "expected": {
+        "answer": "assemble"
+      },
+      "located": {
+        "answer": "assemble"
+      },
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "remove",
+      "loss": true,
+      "expected": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "located": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "direct": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "qualifier",
+      "loss": true,
+      "expected": {
+        "condition": "assemble"
+      },
+      "located": {
+        "condition": "assemble"
+      },
+      "direct": {
+        "condition": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "returns",
+      "change": "gap",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "\u2014"
+      },
+      "direct": {
+        "answer": null
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "keep",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "reorder",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "whitespace",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "split",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "paraphrase",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "cut_early",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "rank"
+      },
+      "direct": {
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "cut_late",
+      "loss": true,
+      "expected": {
+        "answer": "assemble"
+      },
+      "located": {
+        "answer": "assemble"
+      },
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "remove",
+      "loss": true,
+      "expected": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "located": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "direct": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "qualifier",
+      "loss": true,
+      "expected": {
+        "condition": "assemble"
+      },
+      "located": {
+        "condition": "assemble"
+      },
+      "direct": {
+        "condition": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "access",
+      "change": "gap",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "\u2014"
+      },
+      "direct": {
+        "answer": null
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "keep",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "reorder",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "whitespace",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "split",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "paraphrase",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "cut_early",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "rank"
+      },
+      "direct": {
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "cut_late",
+      "loss": true,
+      "expected": {
+        "answer": "assemble"
+      },
+      "located": {
+        "answer": "assemble"
+      },
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "remove",
+      "loss": true,
+      "expected": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "located": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "direct": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "qualifier",
+      "loss": true,
+      "expected": {
+        "condition": "assemble"
+      },
+      "located": {
+        "condition": "assemble"
+      },
+      "direct": {
+        "condition": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "langchain",
+      "source": "shipping",
+      "change": "gap",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "\u2014"
+      },
+      "direct": {
+        "answer": null
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "keep",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "reorder",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "whitespace",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "split",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "paraphrase",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "cut_early",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "rank"
+      },
+      "direct": {
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "cut_late",
+      "loss": true,
+      "expected": {
+        "answer": "assemble"
+      },
+      "located": {
+        "answer": "assemble"
+      },
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "remove",
+      "loss": true,
+      "expected": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "located": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "direct": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "qualifier",
+      "loss": true,
+      "expected": {
+        "condition": "assemble"
+      },
+      "located": {
+        "condition": "assemble"
+      },
+      "direct": {
+        "condition": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "returns",
+      "change": "gap",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "\u2014"
+      },
+      "direct": {
+        "answer": null
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "keep",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "reorder",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "whitespace",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "split",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "paraphrase",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "cut_early",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "rank"
+      },
+      "direct": {
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "cut_late",
+      "loss": true,
+      "expected": {
+        "answer": "assemble"
+      },
+      "located": {
+        "answer": "assemble"
+      },
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "remove",
+      "loss": true,
+      "expected": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "located": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "direct": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "qualifier",
+      "loss": true,
+      "expected": {
+        "condition": "assemble"
+      },
+      "located": {
+        "condition": "assemble"
+      },
+      "direct": {
+        "condition": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "access",
+      "change": "gap",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "\u2014"
+      },
+      "direct": {
+        "answer": null
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "keep",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "reorder",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "whitespace",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "split",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {},
+      "blocks": {
+        "substring": false,
+        "stages": false,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "paraphrase",
+      "loss": false,
+      "expected": {},
+      "located": {},
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "cut_early",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "rank"
+      },
+      "direct": {
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "cut_late",
+      "loss": true,
+      "expected": {
+        "answer": "assemble"
+      },
+      "located": {
+        "answer": "assemble"
+      },
+      "direct": {
+        "answer": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "remove",
+      "loss": true,
+      "expected": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "located": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "direct": {
+        "question": "rank",
+        "answer": "rank"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": false,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "qualifier",
+      "loss": true,
+      "expected": {
+        "condition": "assemble"
+      },
+      "located": {
+        "condition": "assemble"
+      },
+      "direct": {
+        "condition": "assemble"
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": false
+    },
+    {
+      "pipeline": "plain",
+      "source": "shipping",
+      "change": "gap",
+      "loss": true,
+      "expected": {
+        "answer": "rank"
+      },
+      "located": {
+        "answer": "\u2014"
+      },
+      "direct": {
+        "answer": null
+      },
+      "blocks": {
+        "substring": true,
+        "stages": true,
+        "inspect_1_3": true,
+        "claims_1_3": false
+      },
+      "unknown": true
+    }
+  ]
+}
