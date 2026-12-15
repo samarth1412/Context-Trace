@@ -1,0 +1,69 @@
+* { box-sizing: border-box }
+:root {
+  --ink: #18182b; --purple: #5637e3; --muted: #56596f; --line: #e1e2ed;
+  font: 16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  color: var(--ink); background: #fff;
+}
+[hidden] { display: none !important }
+body, p, h1, h2, h3, dl, dd { margin: 0 }
+a, button { color: inherit; cursor: pointer; text-decoration: none; font: 560 14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif }
+button { background: none; border: none; padding: 8px 0 }
+a:hover, button:hover { color: var(--purple) }
+:focus-visible { outline: 3px solid #9280fd; outline-offset: 3px }
+.wrap { width: min(1010px, 89%); margin-inline: auto }
+.row, .brand, .entry, .metric { display: flex; align-items: center; gap: 16px; justify-content: space-between }
+header { border-bottom: 1px solid var(--line) }
+header .row { min-height: 74px }
+.brand { gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -.05em }
+.brand span, .status { padding: 4px 8px; color: var(--purple); background: #efecff; border-radius: 6px; font-size: 12px; font-weight: 620; letter-spacing: 0 }
+main { padding-block: clamp(38px, 5vw, 74px) }
+p, small { color: var(--muted); max-width: 53ch; text-wrap: pretty }
+p, dd, h3, button { overflow-wrap: anywhere }
+.eyebrow { color: var(--purple); font: 600 12px/1.5 Menlo,Consolas,monospace; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 12px }
+h1, h2, h3 { font-weight: 650; letter-spacing: -.04em; line-height: 1.14 }
+h1 { font-size: clamp(36px, 4vw, 51px); margin-bottom: 18px }
+h2 { font-size: 30px }
+h3 { font-size: 22px; letter-spacing: -.025em }
+.intro, .panes { display: grid; gap: 34px; grid-template-columns: 1.5fr 1fr; align-items: center }
+.intro { margin-bottom: 58px }
+.offer { background: #f7f6ff; border: 1px solid #e4dffd; padding: 26px; border-radius: 14px }
+.offer small { font-size: 14px; letter-spacing: 0; font-weight: 450 }
+.offer p { font-size: 14px; margin: 14px 0 }
+.offer a { width: 100%; text-align: center }
+.button { display: inline-block; color: white; background: var(--purple); padding: 13px 17px; border-radius: 9px; font-weight: 600; text-align: center }
+.button:hover { color: white; background: #3f26b5 }
+.text, footer a { color: var(--purple); margin-top: 12px }
+.text:hover, footer a:hover { text-decoration: underline }
+.panes { grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr); gap: 22px; margin-top: 22px; align-items: start }
+#list { max-height: 315px; overflow: auto; padding: 4px }
+.entry { padding: 16px; border: 1px solid transparent; border-bottom-color: var(--line); text-align: left; width: 100%; gap: 8px; font-size: 15px }
+.entry[aria-pressed="true"] { border-color: #cfc5ff; border-radius: 10px; background: #f7f6ff; color: #492bc6 }
+.entry small { display: block; font-size: 12px; margin-top: 5px; font-weight: 430 }
+.status { flex: none; line-height: 1.3 }
+.pass { color: #04694b; background: #ddf8ea }
+.block { background: #fff0f1; color: #a52d40 }
+.panel { border: 1px solid var(--line); border-radius: 15px; padding: clamp(20px, 3vw, 30px) }
+.panel .row { margin-bottom: 16px }
+.metric { border-top: 1px solid var(--line); padding: 10px 0; font-size: 14px }
+.metric dt { color: var(--muted) }
+.metric dd { font-weight: 600; text-align: right }
+#viewer { max-width: 620px; margin: auto }
+#viewer .panel { margin: 20px 0 }
+#scope, footer p { font-size: 14px; margin-top: 12px; max-width: 72ch }
+footer { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 46px }
+footer a { display: inline-block }
+summary { cursor: pointer; font-size: 15px; font-weight: 600 }
+@media (max-width: 730px) {
+  .intro, .panes { grid-template-columns: minmax(0,1fr); gap: 20px }
+  .brand { font-size: 17px; gap: 5px }
+  .brand svg { width: 25px }
+  header .row { gap: 8px; flex-wrap: wrap }
+  header .row { padding: 12px 0 }
+  h2 { font-size: 24px }
+  .intro { margin-bottom: 34px }
+  #history > .row { flex-wrap: wrap; gap: 9px }
+  .offer { padding: 22px }
+  .button { padding-inline: 12px }
+  #list { max-height: 215px }
+  .entry { padding: 12px }
+}

@@ -27,6 +27,9 @@ def build(destination: Path, *, showcase: bool = False) -> None:
     if showcase:
         for name in (
             "index.html",
+            "pro/index.html",
+            "pro/app.js",
+            "pro/style.css",
             "assets/demos/atlas-walkthrough.mp4",
             "assets/demos/atlas-walkthrough.vtt",
         ):
