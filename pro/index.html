@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-mode="preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <title>Report history · ContextTrace Pro</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><div class="wrap row">
+    <a class="brand" href="../index.html" aria-label="ContextTrace home">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 36 36" fill="none">
+        <path d="M2 12 18 3l16 9-16 9Z" fill="#6248ed"/>
+        <path d="m4 18 14 8 14-8m-28 7 14 8 14-8" stroke="#6248ed" stroke-width="4" stroke-linejoin="round"/>
+      </svg>ContextTrace <span>Pro</span>
+    </a>
+    <a id="back" href="../index.html#pricing">Pricing</a>
+  </div></header>
+  <main class="wrap">
+    <noscript>This workspace needs JavaScript. The open-source CLI works without it.</noscript>
+    <section id="welcome">
+      <div class="intro">
+        <div>
+          <p class="eyebrow">ContextTrace Pro · Preview</p>
+          <h1>Share the result.<br>Keep the source private.</h1>
+          <p>Save up to 100 report summaries per workspace. Send a read-only link that expires in seven days. Reviewers can open it without an account.</p>
+        </div>
+        <div class="offer">
+          <h2>$9 <small>USD / workspace / month</small></h2>
+          <div id="pending">
+            <p>Explore the sample history below. Subscriptions aren’t open yet.</p>
+            <a class="button" href="../index.html#quickstart">Use the free toolkit →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="history" hidden>
+      <div class="row">
+        <div><p class="eyebrow" id="caption">Sample workspace · Atlas FAQ</p><h2 id="historyTitle">Report history</h2></div>
+      </div>
+      <div class="panes">
+        <div id="list" role="group" aria-label="Reports"></div>
+        <section id="detail" class="panel" aria-live="polite"></section>
+      </div>
+      <button id="preview" class="text">Preview what a reviewer sees →</button>
+    </section>
+    <section id="viewer" hidden>
+      <p class="eyebrow" id="readOnly">Sample link · Read only</p>
+      <div class="panel" id="report"></div>
+      <p id="scope">Reviewers see this one summary. The rest of the workspace stays private.</p>
+      <button class="text" id="return">← Back to sample history</button>
+    </section>
+    <footer>
+      <details>
+        <summary>How will billing and privacy work?</summary>
+        <p>This preview uses fictional reports. It accepts no uploads or payments. When Pro launches, the monthly subscription will cover one hosted workspace. Local tools stay free.</p>
+        <p>The owner will choose which summaries to save. A link will give anyone who has it access to one summary until the owner revokes the link or it expires after seven days.</p>
+      </details>
+      <p>A passing check means the required text survived. You still need to check whether the answer is correct.</p>
+      <a href="../demo/index.html">Open free dashboard demo ↗</a>
+    </footer>
+  </main>
+
+</body>
+</html>
