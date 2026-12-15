@@ -13,6 +13,9 @@ def test_archives_use_only_the_reviewed_demo_files(tmp_path):
             allowed.update(
                 {
                     "index.html",
+                    "pro/index.html",
+                    "pro/app.js",
+                    "pro/style.css",
                     "assets/demos/atlas-walkthrough.mp4",
                     "assets/demos/atlas-walkthrough.vtt",
                 }
@@ -68,3 +71,19 @@ def test_homepage_has_a_shareable_preview():
     png = (ROOT / "docs" / image).read_bytes()
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
     assert unpack(">II", png[16:24]) == (1200, 630)
+
+
+def test_public_site_is_a_free_tool_and_sample_workspace():
+    home = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+    preview = (ROOT / "docs/pro/index.html").read_text(encoding="utf-8")
+    assert 'id="pricing"' in home
+    assert "$0 <span>MIT license" in home
+    assert "$9 <span>USD / workspace / month" in home
+    assert 'href="pro/index.html"' in home
+    assert 'data-mode="preview"' in preview
+    assert "connect-src 'none'" in preview
+    assert all(item not in preview for item in ("<form", "<input", "/checkout"))
+    assert (
+        "Subscriptions aren’t open yet." in home
+        and "Subscriptions aren’t open yet." in preview
+    )

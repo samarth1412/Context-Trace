@@ -84,6 +84,18 @@ def check_browser(browser, site, kit):
             summary.click()
             assert summary.evaluate("el => el.parentElement.open")
         assert page.evaluate("document.body.scrollWidth") <= width
+        page.click("#pro")
+        page.wait_for_selector("#pending")
+        assert page.locator("input, form, #buy").count() == 0
+        page.locator(".entry").nth(1).click()
+        assert "Unknown" in page.inner_text("#detail")
+        page.locator(".entry").last.click()
+        assert "3 of 4" in page.inner_text("#detail")
+        page.click("#preview")
+        assert "Context truncation" in page.inner_text("#report")
+        page.click("#return")
+        assert page.evaluate("document.body.scrollWidth") <= width
+        page.goto((site / "index.html").as_uri())
         page.click("#open")
         page.wait_for_selector("#plot .ribbon")
         page.click("#fix")
